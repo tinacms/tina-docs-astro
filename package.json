@@ -10,7 +10,8 @@
     "build": "tinacms build && astro build && pagefind --site dist/client",
     "build:local": "tinacms build --local --skip-cloud-checks -c \"astro build && pagefind --site dist/client\"",
     "preview": "node dist/server/entry.mjs",
-    "check": "astro check",
+    "codegen": "tinacms build --local --skip-cloud-checks --skip-indexing",
+    "check": "pnpm codegen && astro check",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "test:e2e": "playwright test"
