@@ -1,0 +1,38 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import type { TinaRichTextContent } from '@tinacms/astro/types';
+import type { HeadingLevel } from '../../lib/rich-text';
+import Icon from '../ui/Icon.astro';
+import { components } from './index';
+
+interface Props {
+  level: HeadingLevel;
+  id: string;
+  content: TinaRichTextContent;
+}
+
+const { level, id, content } = Astro.props;
+const Tag = `h${level}` as const;
+const styles = {
+  1: 'mt-16 mb-4 text-4xl text-brand-primary font-light',
+  2: 'mt-12 mb-2 text-3xl text-brand-primary font-light',
+  3: 'mt-8 mb-2 text-2xl text-brand-primary font-light',
+  4: 'mt-8 mb-2 text-xl text-brand-primary font-light',
+  5: 'mt-2 mb-1 text-lg text-brand-primary font-light',
+  6: 'mt-2 mb-1 text-base font-normal text-neutral-text-secondary',
+} as const;
+const icons = {
+  1: 'size-8 text-brand-primary',
+  2: 'size-6 text-brand-primary',
+  3: 'size-6 text-brand-primary',
+  4: 'size-6 text-brand-primary',
+  5: 'size-4 text-brand-primary',
+  6: 'size-4 text-neutral-text-secondary',
+} as const;
+---
+<Tag id={id} class:list={['group relative scroll-mt-4 cursor-pointer', styles[level]]}>
+  <a href={`#${id}`} class="heading-anchor inline-block no-underline">
+    <TinaMarkdown content={content} components={components} />
+    <Icon name="link" class:list={['absolute ml-1 mt-1 inline-block opacity-0 transition-opacity duration-200 group-hover:opacity-80', icons[level]]} />
+  </a>
+</Tag>

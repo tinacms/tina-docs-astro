@@ -1,0 +1,26 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/docs",
+      "permanent": true
+    },
+    {
+      "source": "/docs/start",
+      "destination": "/docs/getting-started/installation",
+      "permanent": false
+    }
+  ],
+  "title": "Tina Docs Astro",
+  "description": "An Astro-native documentation template powered by TinaCMS",
+  "seoDefaultTitle": "Tina Docs Astro",
+  "publisher": "TinaCMS",
+  "applicationName": "Tina Docs Astro",
+  "siteUrl": "http://localhost:4321",
+  "docsHomepage": "/docs",
+  "social": {
+    "github": "https://github.com/tinacms/tinacms"
+  },
+  "selectedTheme": "default",
+  "defaultOGImage": "/og/tina-og.png"
+}

@@ -1,0 +1,130 @@
+import type { Collection, TinaField } from 'tinacms';
+import { embedTemplates } from '../templates/embeds';
+
+const seoField: TinaField = {
+  name: 'seo',
+  label: 'SEO Values',
+  type: 'object',
+  fields: [
+    {
+      name: 'title',
+      label: 'Meta - Title',
+      type: 'string',
+      description: 'Recommended limit of 70 characters',
+      ui: {
+        validate: (value: string | undefined) =>
+          value && value.length > 70
+            ? 'Title should be 70 characters or less'
+            : undefined,
+      },
+    },
+    {
+      name: 'description',
+      label: 'Meta - Description',
+      type: 'string',
+      description: 'Recommended limit of 150 characters',
+      ui: { component: 'textarea' },
+    },
+    {
+      name: 'canonicalUrl',
+      label: 'Canonical URL',
+      type: 'string',
+    },
+    {
+      name: 'ogImage',
+      label: 'Open Graph Image',
+      type: 'image',
+    },
+  ],
+};
+
+const slugify = (values: Record<string, unknown> | undefined) =>
+  String(values?.title ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const createDocsCollection = (
+  name: string,
+  label: string,
+  path: string,
+  routePrefix: string
+): Collection => ({
+  name,
+  label,
+  path,
+  format: 'mdx',
+  ui: {
+    beforeSubmit: async ({ values }) => ({
+      ...values,
+      last_edited: new Date().toISOString(),
+    }),
+    router: ({ document }) => {
+      const segments = document._sys.breadcrumbs.filter(
+        (part, i, all) => !(i === all.length - 1 && part === 'index')
+      );
+      return segments.length
+        ? `${routePrefix}/${segments.join('/')}`
+        : routePrefix;
+    },
+    filename: { slugify },
+  },
+  fields: [
+    seoField,
+    {
+      name: 'title',
+      label: 'Title',
+      type: 'string',
+      isTitle: true,
+      required: true,
+    },
+    {
+      name: 'last_edited',
+      label: 'Last Edited',
+      type: 'string',
+      ui: { component: 'hidden' },
+    },
+    {
+      name: 'tocIsHidden',
+      label: 'Hide Table of Contents',
+      type: 'boolean',
+      description:
+        'Hide the Table of Contents on this page and expand the content window.',
+    },
+    {
+      name: 'alias',
+      label: 'Alias',
+      type: 'string',
+      description: 'Stable short link: /docs/r/<alias> redirects to this page.',
+      ui: {
+        validate: (value: string | undefined) =>
+          value && !SLUG_PATTERN.test(value)
+            ? 'Use lowercase letters, numbers and dashes'
+            : undefined,
+      },
+    },
+    {
+      name: 'previous',
+      label: 'Previous page',
+      type: 'reference',
+      collections: [name],
+    },
+    {
+      name: 'next',
+      label: 'Next page',
+      type: 'reference',
+      collections: [name],
+    },
+    {
+      name: 'body',
+      label: 'Body',
+      type: 'rich-text',
+      isBody: true,
+      templates: embedTemplates,
+    },
+  ],
+});

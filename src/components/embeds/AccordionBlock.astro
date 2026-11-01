@@ -1,0 +1,20 @@
+---
+import Accordion from './Accordion.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+
+type Props = {
+  fullWidth?: boolean;
+  accordionItems?: Parameters<typeof Accordion>[0][];
+};
+
+const props = Astro.props;
+const { accordionItems = [], fullWidth = true } = props;
+---
+<div data-tina-field={tinaField(props, 'accordionItems')} class:list={['mx-auto mb-5 flex flex-col items-center justify-center overflow-hidden rounded-lg border border-neutral-border bg-neutral-background shadow-md', fullWidth ? 'w-full' : 'w-full md:w-3/4']}>
+  {accordionItems.map((item, i) => (
+    <div class="w-full">
+      <Accordion {...item} bare />
+      {i < accordionItems.length - 1 && <hr class="h-0.5 w-full text-neutral-border/50" />}
+    </div>
+  ))}
+</div>

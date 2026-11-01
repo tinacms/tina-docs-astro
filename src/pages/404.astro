@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { getNav, getSettings } from '../lib/data';
+
+const [{ data }, settings] = await Promise.all([getNav('en'), getSettings()]);
+---
+<Base title="Page not found" current="" nav={data.navigationBar} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'}>
+  <div class="mx-8 flex flex-col items-center gap-8 py-16 md:flex-row">
+    <div>
+      <h1 class="font-heading text-4xl text-brand-primary">Page not found</h1>
+      <p class="mt-2 text-neutral-text"><a href="/docs" class="underline">Back to the docs</a></p>
+    </div>
+    <img src="/img/404-image.jpg" alt="404 Llama" width="364" height="364" class="aspect-square max-w-[65vw] rounded-3xl object-cover md:max-w-none" />
+  </div>
+</Base>

@@ -1,0 +1,42 @@
+---
+import { Code } from 'astro:components';
+import type { ComponentProps } from 'astro/types';
+import { tinaField } from '@tinacms/astro/tina-field';
+import { codeThemes, codeTransformers } from '../../lib/code';
+import Icon from '../ui/Icon.astro';
+
+interface Tab {
+  name?: string;
+  language?: string;
+  content?: string;
+}
+type Props = { tabs?: Tab[]; initialSelectedIndex?: number };
+
+const props = Astro.props;
+const { tabs = [], initialSelectedIndex = 0 } = props;
+const selected = tabs[initialSelectedIndex] ? initialSelectedIndex : 0;
+const uid = crypto.randomUUID().slice(0, 8);
+const code = (tab: Tab) => (tab.content ?? '').replaceAll('�', ' ');
+---
+<div data-tabs class="my-8" data-tina-field={tinaField(props, 'tabs')}>
+  <div class="z-10 flex w-full flex-col rounded-xl border border-neutral-border bg-neutral-background py-0 shadow-lg">
+    <div data-tina-field="" class="flex w-full items-center border-b border-neutral-border">
+      <div role="tablist" class="flex flex-1" aria-label="Code samples">
+        {tabs.map((tab, i) => (
+          <button type="button" role="tab" id={`tab-${uid}-${i}`} aria-controls={`panel-${uid}-${i}`} aria-selected={i === selected} tabindex={i === selected ? 0 : -1} class="tab relative flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-t-3xl px-6 py-[8px] text-base leading-tight font-bold text-neutral-text transition duration-150 ease-out aria-[selected=false]:opacity-75 aria-[selected=false]:hover:text-neutral-text-secondary aria-[selected=false]:hover:opacity-100">
+            {tab.name}
+            <span class="absolute -bottom-0.25 h-0.5 rounded-lg bg-brand-primary transition-[width] w-0 aria-selected-underline"></span>
+          </button>
+        ))}
+      </div>
+      <div class="flex pr-2">
+        <button type="button" data-copy aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
+      </div>
+    </div>
+    {tabs.map((tab, i) => (
+      <div role="tabpanel" id={`panel-${uid}-${i}`} aria-labelledby={`tab-${uid}-${i}`} hidden={i !== selected} class="embed-code overflow-hidden rounded-b-xl text-xs font-light">
+        <Code code={code(tab)} lang={(tab.language || 'text') as ComponentProps<typeof Code>['lang']} themes={codeThemes} defaultColor={false} transformers={codeTransformers} />
+      </div>
+    ))}
+  </div>
+</div>

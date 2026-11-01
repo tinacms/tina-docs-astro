@@ -1,0 +1,244 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('docs page ships no bridge request, form payload or React', async ({
+  page,
+}) => {
+  const scripts: string[] = [];
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  page.on('response', async (response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(await response.text());
+    }
+  });
+  await page.goto('/docs/guides/embeds');
+  await page.waitForLoadState('networkidle');
+  expect(requests.some((url) => url.includes('/admin/bridge.js'))).toBe(false);
+  expect(await page.locator('[data-tina-form]').count()).toBe(0);
+  expect(scripts.some((source) => /react(-dom)?\b/i.test(source))).toBe(false);
+});
+
+test('every shipped embed renders on the sample page', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  await expect(page.locator('details.accordion')).toHaveCount(3);
+  await expect(page.locator('.callout')).toHaveCount(2);
+  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByText('Counter')).toBeVisible();
+  await expect(page.locator('[data-recipe]')).toBeVisible();
+  await expect(page.locator('dl dt').first()).toBeVisible();
+  await expect(page.locator('iframe[src*="youtube.com/embed"]')).toBeVisible();
+  await expect(
+    page.locator('img[src="/img/rico-replacement.jpg"]').first()
+  ).toBeVisible();
+});
+
+test('search finds a known phrase in the current locale only', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('quokka harbour lantern');
+  await expect(page.locator('[data-search-results] a').first()).toContainText(
+    'Search'
+  );
+  await page.goto('/docs/zh');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('quokka harbour lantern');
+  await expect(page.locator('[data-search-status]')).toHaveText(
+    'No Llamas Found...'
+  );
+});
+
+test('locale pages declare lang, hreflang and canonical', async ({ page }) => {
+  await page.goto('/docs/zh/guides/embeds');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
+  await expect(
+    page.locator('link[rel="alternate"][hreflang="en"]')
+  ).toHaveAttribute('href', '/docs/guides/embeds');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/docs\/zh\/guides\/embeds$/
+  );
+});
+
+test('missing translation and unknown alias return 404', async ({
+  request,
+}) => {
+  expect((await request.get('/docs/zh/guides/search')).status()).toBe(404);
+  expect((await request.get('/docs/r/does-not-exist')).status()).toBe(404);
+});
+
+test('alias and settings redirects land on the target page', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/docs/r/deploy');
+  await page.waitForURL('**/docs/guides/deploying');
+  await page.goto('/docs/start');
+  await page.waitForURL('**/docs/getting-started/installation');
+  const fallback = await request.get('/docs/start');
+  expect(await fallback.text()).toContain('http-equiv="refresh"');
+  const rules = await (await request.get('/_redirects')).text();
+  expect(rules).toContain('/docs/r/deploy /docs/guides/deploying');
+  expect(rules).toContain('/docs/start /docs/getting-started/installation');
+});
+
+test('every docs page is available as Markdown', async ({ request }) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
+    (m) => m[1].replace(/\/$/, '')
+  );
+  expect(urls.length).toBeGreaterThan(10);
+  for (const url of urls) {
+    const path =
+      url === '/docs'
+        ? '/docs/index.md'
+        : url === '/docs/zh'
+          ? '/docs/zh/index.md'
+          : `${url}.md`;
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()['content-type'], path).toContain('text/markdown');
+  }
+});
+
+test('headings get unique ids, including non-Latin ones', async ({ page }) => {
+  await page.goto('/docs/guides/locales');
+  const ids = await page
+    .locator('main h2')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(ids).toEqual(['中文标题', '中文标题-1']);
+});
+
+test('accordion, tabs and search dialog work by keyboard', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  const summary = page.locator('details.accordion summary').first();
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('details.accordion').first()).toHaveAttribute(
+    'open',
+    ''
+  );
+
+  const tabs = page.getByRole('tab');
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(1)).toBeFocused();
+
+  await page.keyboard.press('Control+Home');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('/');
+  await expect(page.getByLabel('Search query')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Search query')).toBeHidden();
+});
+
+test('a docs page has no serious accessibility violations', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/editing-content');
+  const results = await new AxeBuilder({ page }).analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical'
+  );
+  expect(serious.map((v) => v.id)).toEqual([]);
+});
+
+test('theme is set before first paint', async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: 'dark' });
+  const page = await context.newPage();
+  await page.goto('/docs');
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.classList.contains('dark')
+    )
+  ).toBe(true);
+  await context.close();
+});
+
+test('a folder index page and its nested sidebar link resolve', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/docs/reference/advanced');
+  await expect(page.locator('h1')).toHaveText('Advanced');
+  await expect(page.locator('aside a[aria-current="page"]')).toHaveText(
+    'Advanced'
+  );
+  const markdown = await request.get('/docs/reference/advanced.md');
+  expect(markdown.status()).toBe(200);
+});
+
+test('the header tab bar marks the section of the current page', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/installation');
+  const tabs = page.getByRole('navigation', { name: 'Sections' }).locator('a');
+  await expect(tabs).toHaveCount(2);
+  const state = (index: number) =>
+    tabs.nth(index).evaluate((el) => ({
+      current: el.getAttribute('aria-current'),
+      underline: getComputedStyle(el).textDecorationLine,
+      bar: getComputedStyle(el, '::after').width,
+    }));
+  const first = await state(0);
+  const second = await state(1);
+  expect(first).toMatchObject({ current: null, underline: 'none', bar: '0px' });
+  expect(second.current).toBe('page');
+  expect(second.underline).toBe('none');
+  expect(second.bar).not.toBe('0px');
+});
+
+test('every image on the sample pages loads', async ({ page, request }) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const pages = [
+    ...[...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
+      (match) => match[1]
+    ),
+    '/this-page-does-not-exist',
+  ];
+  expect(pages.length).toBeGreaterThan(10);
+  const sources = new Set<string>();
+  const undecodable = new Set<string>();
+  for (const path of pages) {
+    await page.goto(path);
+    const found = await page.evaluate(async () => {
+      for (const img of document.images) img.loading = 'eager';
+      const failed = await Promise.all(
+        [...document.images].map((img) =>
+          img.decode().then(
+            () => '',
+            () => img.getAttribute('src') ?? ''
+          )
+        )
+      );
+      const og = [
+        ...document.querySelectorAll<HTMLMetaElement>(
+          'meta[property="og:image"]'
+        ),
+      ].map((meta) => new URL(meta.content).pathname);
+      return {
+        failed: failed.filter(Boolean),
+        sources: [
+          ...[...document.images].map((img) => img.getAttribute('src') ?? ''),
+          ...og,
+        ],
+      };
+    });
+    for (const src of found.failed) undecodable.add(src);
+    for (const src of found.sources) sources.add(src);
+  }
+  expect(sources.size).toBeGreaterThan(10);
+  expect([...undecodable]).toEqual([]);
+  const broken: string[] = [];
+  for (const src of sources) {
+    const response = await request.get(src);
+    const type = response.headers()['content-type'] ?? '';
+    if (!response.ok() || !type.startsWith('image/')) {
+      broken.push(`${src} ${response.status()} ${type}`);
+    }
+  }
+  expect(broken).toEqual([]);
+});

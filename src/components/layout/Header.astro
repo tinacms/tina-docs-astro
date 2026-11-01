@@ -1,0 +1,156 @@
+---
+import { sanitizeHref, sanitizeImageSrc } from '@tinacms/astro/sanitize';
+import Icon from '../ui/Icon.astro';
+import NavList from './NavList.astro';
+import { type Locale, localeKeys, locales } from '../../lib/locales';
+import { type NavData, activeTab, navPages, navTabs } from '../../lib/nav';
+
+interface Props {
+  locale: Locale;
+  alternates: Partial<Record<Locale, string>>;
+  nav: NavData | null | undefined;
+  current: string;
+  siteTitle: string;
+}
+
+const { locale, alternates, nav, current, siteTitle } = Astro.props;
+const switchable = localeKeys.filter(
+  (key) => key !== locale && alternates[key]
+);
+const lightLogo = sanitizeImageSrc(nav?.lightModeLogo);
+const darkLogo = sanitizeImageSrc(nav?.darkModeLogo) || lightLogo;
+const tabs = navTabs(nav, locale);
+const active = activeTab(tabs, current);
+const buttons = [nav?.ctaButtons?.button1, nav?.ctaButtons?.button2].filter(
+  (button) => button?.label && button.link
+);
+const variants: Record<string, string> = {
+  'primary-background':
+    'bg-brand-primary text-neutral-surface hover:bg-brand-primary-hover',
+  'secondary-background':
+    'bg-brand-secondary text-neutral-text hover:bg-brand-secondary-hover',
+  'primary-outline':
+    'border border-brand-primary text-brand-primary hover:bg-brand-primary/10',
+  'secondary-outline':
+    'border border-brand-secondary text-brand-secondary hover:bg-brand-secondary/10',
+};
+const buttonClass = (variant?: string | null) =>
+  variants[variant ?? ''] ?? variants['primary-background'];
+---
+<header class="mb-2 w-full border border-neutral-border/50 py-1 shadow-md/5 md:mb-4 lg:px-8 dark:border-b dark:border-neutral-border-subtle/60 dark:bg-glass-gradient-end">
+  <div class="mx-auto flex max-w-[2560px] items-center justify-between py-2 lg:py-0">
+    <div class="flex">
+      <a href={locales[locale].prefix} class="flex items-center">
+        <div class="relative h-[40px] w-[90px] md:w-[120px]">
+          {lightLogo ? (
+            <>
+              <img src={lightLogo} alt={siteTitle} class="absolute inset-0 size-full object-contain dark:hidden" />
+              <img src={darkLogo} alt={siteTitle} class="absolute inset-0 hidden size-full object-contain dark:block" />
+            </>
+          ) : (
+            <span class="flex h-full items-center font-heading text-xl text-brand-primary">{siteTitle}</span>
+          )}
+        </div>
+      </a>
+      <nav class="hidden lg:flex" aria-label="Sections">
+        {tabs.map((tab, i) => (
+          <a href={navPages(tab.tree)[0]?.url ?? locales[locale].prefix} data-state={i === active ? 'active' : 'inactive'} aria-current={i === active ? 'page' : undefined} class="relative mx-4 flex cursor-pointer items-center px-1 text-lg font-semibold text-brand-primary-contrast no-underline focus:text-brand-secondary-hover data-[state=active]:text-brand-primary-text after:absolute after:bottom-1.5 after:left-0 after:h-0.25 after:w-0 after:bg-brand-primary-text after:transition-all after:duration-300 after:ease-out after:content-[''] data-[state=active]:after:w-full">{tab.title || 'Untitled Tab'}</a>
+        ))}
+      </nav>
+    </div>
+    <div class="flex flex-1 justify-center">
+      <div class="w-full md:max-w-lg lg:my-4 lg:mb-4">
+        <button type="button" data-search-open aria-haspopup="dialog" class="group flex w-full items-center gap-2 rounded-full border border-neutral-border/50 bg-neutral-background-secondary p-1 pl-6 pr-2 text-left shadow-lg transition-colors hover:border-[#0574e4]/50 md:mr-4 lg:p-2 lg:pl-6 dark:border-neutral-border-subtle/50">
+          <span class="flex-1 text-neutral-text-secondary">Search...</span>
+          <kbd data-search-hint class="hidden select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">⌘ + K</kbd>
+          <Icon name="search" class="h-5 w-5 text-brand-primary" />
+        </button>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      {(buttons.length > 0 || switchable.length > 0) && (
+        <>
+          <div class="hidden gap-2 lg:flex">
+            {switchable.map((key) => (
+              <a href={alternates[key]} hreflang={key} class="whitespace-nowrap rounded-md border border-neutral-border px-4 py-2 text-sm font-medium text-neutral-text transition-colors hover:bg-neutral-background-secondary">{locales[key].label}</a>
+            ))}
+            {buttons.map((button) => (
+              <a href={sanitizeHref(button?.link)} target="_blank" rel="noopener" class:list={['whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors', buttonClass(button?.variant)]}>{button?.label}</a>
+            ))}
+          </div>
+          <div class="relative lg:hidden" data-kebab>
+            <button type="button" data-kebab-toggle aria-label="More links" aria-expanded="false" class="cursor-pointer rounded-md p-2 hover:bg-neutral-background-secondary">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="size-5 text-brand-secondary-contrast" aria-hidden="true"><path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg>
+            </button>
+            <div hidden data-kebab-panel class="absolute right-0 z-10 mt-2 w-48 rounded-md border border-neutral-border-subtle bg-neutral-background shadow-lg">
+              <div class="py-1">
+                {switchable.map((key) => (
+                  <a href={alternates[key]} hreflang={key} class="block px-4 py-2 text-sm text-neutral-text hover:bg-neutral-background-secondary">{locales[key].label}</a>
+                ))}
+                {buttons.map((button) => (
+                  <a href={sanitizeHref(button?.link)} target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-neutral-text hover:bg-neutral-background-secondary">{button?.label}</a>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+      <div class="flex items-center">
+        <button type="button" data-mobile-nav-open aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-nav" class="mx-5 flex size-9 cursor-pointer items-center justify-center text-brand-secondary-contrast md:mr-6 md:ml-0 lg:hidden">
+          <Icon name="bars" class="size-9" />
+        </button>
+      </div>
+      <div class="hidden w-full justify-end lg:flex">
+        <button type="button" data-theme-toggle aria-label="Toggle dark mode" class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-all duration-300 ease-in-out">
+          <Icon name="sunny" class="h-5 w-5 text-brand-primary transition-colors duration-300 dark:hidden" />
+          <Icon name="moon-fill" class="hidden h-5 w-5 text-neutral-text transition-colors duration-300 dark:block" />
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<div id="mobile-nav" hidden class="lg:hidden">
+  <div data-mobile-nav-close class="fixed inset-0 z-10 bg-[rgba(0,0,0,0.4)]"></div>
+  <div class="fixed top-0 right-0 z-20 h-screen w-[75%] max-w-96 overflow-y-auto border-l border-neutral-border-subtle bg-neutral-background p-6 shadow-xl">
+    <div class="mb-4 flex justify-end">
+      <button type="button" data-mobile-nav-close aria-label="Close navigation" class="cursor-pointer text-brand-secondary-contrast"><Icon name="x" class="size-11" /></button>
+    </div>
+    {tabs.length > 1 && (
+      <div class="relative mb-4 w-full" data-tab-picker>
+        <button type="button" data-tab-picker-toggle aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-neutral-border-subtle bg-neutral-background px-4 py-2 focus:outline-none">
+          <span data-tab-picker-label>{tabs[active].title}</span>
+          <Icon name="triangle-down" class="size-6 text-brand-secondary-contrast transition-transform duration-200" />
+        </button>
+        <div hidden data-tab-picker-list class="absolute z-30 mt-1 w-full rounded-lg border border-neutral-border-subtle bg-neutral-background shadow-lg">
+          {tabs.map((tab, i) => (
+            <button type="button" data-tab-option={i} class:list={['w-full px-4 py-2 text-left first:rounded-t-lg last:rounded-b-lg', i === active && 'bg-neutral-background-secondary text-brand-secondary']}>{tab.title}</button>
+          ))}
+        </div>
+      </div>
+    )}
+    <div class="px-4 pb-4">
+      {tabs.map((tab, i) => (
+        <div data-tab-nav={i} hidden={i !== active}>
+          <NavList nodes={tab.tree} current={current} />
+        </div>
+      ))}
+    </div>
+    <div class="mt-2 flex justify-end border-t border-neutral-border-subtle px-4 pt-4">
+      <button type="button" data-theme-toggle aria-label="Toggle dark mode" class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full">
+        <Icon name="sunny" class="h-5 w-5 text-brand-primary dark:hidden" />
+        <Icon name="moon-fill" class="hidden h-5 w-5 text-neutral-text dark:block" />
+      </button>
+    </div>
+  </div>
+</div>
+<dialog data-search-dialog class="m-auto mt-[12vh] w-full max-w-xl overflow-hidden rounded-xl border border-neutral-border/50 bg-neutral-background p-0 text-neutral-text shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-neutral-border-subtle/60" aria-label="Search documentation">
+  <form method="dialog" class="flex items-center gap-3 border-b border-neutral-border/50 px-4 dark:border-neutral-border-subtle/60">
+    <Icon name="search" class="h-5 w-5 shrink-0 text-brand-primary" />
+    <input data-search-input type="search" placeholder="Search..." aria-label="Search query" class="w-full bg-transparent py-4 text-neutral-text placeholder:text-neutral-text-secondary focus:outline-none" autocomplete="off" />
+    <button class="hidden shrink-0 select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background-secondary px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">Esc</button>
+  </form>
+  <div class="max-h-[50vh] overflow-y-auto p-2">
+    <p data-search-status class="px-4 py-6 text-center font-semibold text-neutral-text-secondary empty:hidden" role="status">Start searching the llamas...</p>
+    <ul data-search-results class="space-y-0"></ul>
+  </div>
+</dialog>

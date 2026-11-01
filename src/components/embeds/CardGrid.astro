@@ -1,0 +1,35 @@
+---
+import { sanitizeHref } from '@tinacms/astro/sanitize';
+import { tinaField } from '@tinacms/astro/tina-field';
+
+type Card = {
+  title?: string;
+  description?: string;
+  link?: string;
+  linkText?: string;
+};
+type Props = { cards?: Card[] };
+
+const props = Astro.props;
+const { cards = [] } = props;
+const cardClass =
+  'relative group rounded-lg border border-neutral-border bg-neutral-background/75 p-6 shadow-lg transition-all duration-300 hover:bg-gradient-to-br hover:from-transparent hover:via-transparent hover:to-brand-secondary-hover/15 dark:hover:from-transparent dark:hover:via-brand-secondary/10 dark:hover:to-brand-secondary/50';
+---
+<div class="my-8 grid grid-cols-1 gap-4 rounded-lg lg:grid-cols-2">
+  {cards.map((card) => {
+    const href = card.link ? sanitizeHref(card.link) : undefined;
+    const Tag = href ? 'a' : 'div';
+    return (
+      <Tag href={href || undefined} data-tina-field={tinaField(card)} class:list={[cardClass, href && 'card-link block no-underline']}>
+        <h2 class="mb-2 font-heading text-2xl font-medium brand-primary-gradient">{card.title}</h2>
+        <p class:list={['font-body font-light text-neutral-text', href ? 'mb-10' : 'mb-4']}>{card.description}</p>
+        {href && (
+          <p class="absolute bottom-4 flex items-center">
+            <span class="relative brand-secondary-gradient">{card.linkText || 'See more'}<span class="absolute bottom-0 left-0 h-[1.5px] w-0 bg-gradient-to-r from-brand-secondary-gradient-start to-brand-secondary-gradient-end transition-all duration-300 ease-in-out group-hover:w-full"></span></span>
+            <span class="ml-1 mr-2 brand-secondary-gradient"> ›</span>
+          </p>
+        )}
+      </Tag>
+    );
+  })}
+</div>

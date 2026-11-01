@@ -1,0 +1,33 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import { sanitizeImageSrc } from '@tinacms/astro/sanitize';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { TinaRichTextContent } from '@tinacms/astro/types';
+import { components } from './index';
+
+type Item = {
+  image?: string;
+  title?: string;
+  content?: TinaRichTextContent;
+  useAsSubsection?: boolean;
+};
+type Props = { showcaseItems?: Item[] };
+
+const { showcaseItems = [] } = Astro.props;
+---
+<div class="relative mx-auto my-5 block w-full">
+  {showcaseItems.map((item) => {
+    const src = sanitizeImageSrc(item.image);
+    return (
+      <section data-tina-field={tinaField(item)} class="m-2 grid items-start gap-8 px-2 pt-4 pb-10 md:grid-cols-2">
+        <div>
+          {item.title && (item.useAsSubsection
+            ? <div class="my-2 text-xl font-medium brand-primary-gradient">{item.title}</div>
+            : <h2 class="mt-4 mb-3 text-3xl brand-primary-gradient">{item.title}</h2>)}
+          <div class="doc-body border-l-4 border-brand-primary pl-4"><TinaMarkdown content={item.content} components={components} /></div>
+        </div>
+        {src && <img src={src} alt="" loading="lazy" width="500" height="300" class="w-full rounded-lg" />}
+      </section>
+    );
+  })}
+</div>

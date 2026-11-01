@@ -1,0 +1,33 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import { sanitizeImageSrc } from '@tinacms/astro/sanitize';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { TinaRichTextContent } from '@tinacms/astro/types';
+import Icon from '../ui/Icon.astro';
+import { components } from './index';
+
+type Props = {
+  heading?: string;
+  docText?: TinaRichTextContent;
+  image?: { src?: string; alt?: string };
+  fullWidth?: boolean;
+  bare?: boolean;
+};
+
+const props = Astro.props;
+const { heading, docText, image, fullWidth = true, bare = false } = props;
+const imageSrc = sanitizeImageSrc(image?.src);
+---
+<details class:list={['accordion group/acc', !bare && ['mb-5 max-w-full overflow-hidden rounded-lg border border-neutral-border bg-neutral-background shadow-md', fullWidth ? 'w-full' : 'w-full md:w-3/4']]}>
+  <summary data-tina-field={tinaField(props, 'heading')} class="flex cursor-pointer items-center justify-between px-6 py-6 focus-visible:outline-2 focus-visible:outline-offset-2">
+    <h4 class="mt-0.5 font-heading text-base font-normal text-neutral-text">{heading || 'Click to expand'}</h4>
+    <span>
+      <Icon name="plus" class="size-5 text-neutral-text group-open/acc:hidden" />
+      <Icon name="minus" class="hidden size-5 text-neutral-text group-open/acc:block" />
+    </span>
+  </summary>
+  <div data-tina-field={tinaField(props, 'docText')} class:list={['grid w-full min-w-0 grid-cols-1 gap-4', imageSrc && 'sm:grid-cols-2']}>
+    <div class="doc-body min-w-0 px-4"><TinaMarkdown content={docText} components={components} /></div>
+    {imageSrc && <div class="p-4"><img src={imageSrc} alt={image?.alt ?? heading ?? ''} class="rounded-lg" loading="lazy" /></div>}
+  </div>
+</details>

@@ -1,0 +1,119 @@
+# Tina Docs Astro
+
+A documentation template on Astro with TinaCMS visual editing. The public site is static HTML with no UI framework in the browser.
+
+> **Experimental.** It depends on `@tinacms/astro` and `@tinacms/bridge`, which are pre-1.0, and on the `@tinacms/astro/experimental` island API.
+
+## Which template?
+
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the API reference embed, the theme gallery or the full custom admin fields.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm dev          # tinacms dev + astro dev, admin at /admin/index.html
+pnpm build:local  # tinacms build --local, astro build, Pagefind index
+pnpm preview      # serves dist with the Node adapter
+```
+
+Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-lock.yaml`, `tsconfig.json` and `biome.json`, and pins published Tina packages. With TinaCloud, set `TINA_CLIENT_ID` and `TINA_TOKEN`, and use `pnpm build`.
+
+## How it works
+
+- `output: 'static'`. Docs, navigation and settings are read at build time and prerendered.
+- Each editable region is a `<TinaIsland>`. One on-demand route, `/tina-island/[name]`, re-renders a region from live data while you edit. It is served by the Node adapter.
+- Click-to-edit works in `/admin`: click the title, the body or a field inside an embed to select that form field. Typing updates the preview.
+- Embeds are Astro components using native HTML (`details`, `dialog`, CSS) and small vanilla scripts. Code is highlighted at build time by Astro's `<Code>`.
+
+### What the browser receives
+
+- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used).
+- Pages with a `<TinaIsland>` carry a one-line inline script that imports `/admin/bridge.js` only when the page is inside the admin iframe. Outside the iframe it does nothing: no bridge request, no `data-tina-form` payload. So the HTML is not byte-identical to a Tina-free Astro page.
+
+## Editing and rebuilds
+
+Every content edit (a page, the navigation, settings, a redirect) reaches the public site only after the next build. The admin preview updates live; the sidebar and table of contents refresh on save.
+
+| Target | Public site | Editing in `/admin` | Rebuild trigger |
+| --- | --- | --- | --- |
+| Local | `pnpm dev` | Yes, local datalayer | Not needed |
+| Static host | Yes | No (needs the island route) | TinaCloud webhook to the host's deploy hook, or CI on push to the content branch |
+| Node adapter host | Yes | Yes, with TinaCloud or a self-hosted datalayer | Same as above |
+
+CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not verified in this repo; check it on your first deploy.
+
+## Search, locales, aliases, redirects
+
+- **Search**: Pagefind indexes `dist/client` after `astro build`. Press `/` or use the header button. Results are filtered to the current page's locale. Search needs a build; it shows a hint in dev.
+- **Locales**: `en` at `/docs`, `zh` at `/docs/zh`. Each locale has a docs collection (`docs`, `docsZh`) and a navigation file. A page without a translation returns 404. Pages carry `lang`, `hreflang` and a canonical link.
+- **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
+- **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
+
+## Markdown URLs
+
+Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`.
+
+`Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
+
+## Look and feel
+
+The look is ported from `tina-docs` at the baseline commit: the header, sidebar card, table of contents, page typography, embeds and the six themes (`default`, `tina`, `blossom`, `lake`, `pine`, `indigo`, each in light and dark) come from its `src/styles/global.css` and components, rewritten as `.astro` files with no React. Choose the theme in the `Theme` setting. The theme picker at the bottom right shows in `astro dev`, or in a build when `PUBLIC_ENABLE_THEME_SELECTION=true`.
+
+Intentional differences from `tina-docs`:
+
+- The header tabs come from the navigation document. The sample has `Docs` and `Template`; tina-docs has `Docs` and `API`, and the API tab needs the API-schema collection, which is not ported. Tabs are links to the first page of each tab, so focusing a tab does not select it the way tina-docs' Radix tabs do.
+- A language link sits next to the call-to-action buttons (and in the three-dot menu on small screens) when a translation exists.
+- On small screens the theme toggle sits at the bottom of the menu drawer; tina-docs shows none there.
+- The search dialog is a native `<dialog>`; it has no arrow-key result navigation.
+- The sidebar groups use `<details>`, so they work without JavaScript and without the height animation.
+- Callout and file-tree icons are outline icons, not the solid `react-icons` set.
+- Images open the file in a new tab, not a lightbox. The scroll showcase stacks its panels.
+- The table of contents highlights the heading nearest the top of the page; `tina-docs` rescales positions against the page height.
+- There is no footer: `tina-docs` has none.
+- Fonts (Inter, Roboto Flex) are self-hosted from `@fontsource` packages rather than `next/font`.
+- The reference's dev-only indicator badges are not reproduced.
+
+## Not supported
+
+- Hosting under a sub-path (`base`).
+- The API-schema collection, the API reference embed and the `/api/*` routes.
+
+## Porting from `tina-docs`
+
+Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
+
+| Item | Status | Reason |
+| --- | --- | --- |
+| `docs` collection | Kept | Same fields, `body` templates as below |
+| `navigation-bar` collection | Kept, `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
+| `settings` collection | Kept, trimmed | Theme gallery, roadmap and licence URLs dropped; redirects kept |
+| `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
+| `seo-information` field | Kept | Plain string fields; character-count input dropped |
+| `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
+| `API-schema` collection | Deferred | Needs Next API routes |
+| Embeds: accordion, accordionBlock, Callout, cardGrid, codeTabs, fileStructure, imageEmbed, recipe, scrollShowcase, typeDefinition, youtube | Kept | Astro components |
+| Embed: apiReference | Deferred | Needs the API-schema collection |
+| Field: `monaco-code-editor` | Dropped | Code fields use a textarea; Monaco is a React-only dependency |
+| Fields: `file-structure`, `file-upload`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Dropped | Replaced by default Tina inputs; they need React icon or UI libraries |
+| Field: `api-reference-selector` | Deferred | Imports Next app code |
+| Routes: `process-api-docs`, `export-md`, `exports` | Not ported | Next API routes |
+| `alias`, `previous`, `next` fields, locale collections | Additions | Exist in `tinacms/docs`, not `tina-docs` |
+| `cmsUsageWarning` | Addition, not included | From `tinacms/docs`; a banner tied to that site's hosting, not part of a template |
+| `property table` embed | Addition, not included | From `tinacms/docs`; `typeDefinition` covers property tables |
+
+Embed prop shapes match `tina-docs`, with one authoring note: in the Tina MDX parser, write rich-text props on `Callout` on separate lines (`body={<>` newline text newline `</>}`); a one-line fragment can parse to an empty body. Rich text inside list items is stored as a Markdown string.
+
+## Spike results
+
+Run on this template with the 15-page sample (not a 50-page scratch repo):
+
+- (a) Visual editing: pass. Title, body and a field inside a `Callout` select the right form field; typing updates the preview.
+- (b) Pagefind: pass. A known phrase is found; the zh index returns nothing for it.
+- (c) Locale routes: pass. `lang`, `hreflang`, canonical and a 404 for a missing translation.
+- (d) Aliases: pass. `/docs/r/deploy` reaches its page; an unknown alias is 404.
+- (e) Production-shaped editing on TinaCloud: not run.
+
+## Tests
+
+`pnpm build:local && pnpm test:e2e` runs three Playwright projects: `guards` checks the build-time failures (unknown embed, missing navigation target, heading ids); `public` serves the built output with the Node adapter; `edit` drives `tinacms dev` and the admin iframe. Set `E2E_TARGET=guards`, `public` or `edit` to run one. If you run `astro dev` from an AI agent shell, unset `AI_AGENT`, or Astro detaches the dev server.

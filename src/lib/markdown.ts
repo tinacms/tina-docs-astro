@@ -1,0 +1,186 @@
+type Node = {
+  type: string;
+  text?: string;
+  url?: string;
+  alt?: string;
+  lang?: string;
+  value?: string;
+  name?: string;
+  props?: Record<string, unknown>;
+  children?: Node[];
+  bold?: boolean;
+  italic?: boolean;
+  code?: boolean;
+  strikethrough?: boolean;
+};
+
+type Doc = { title: string; body?: unknown };
+
+const kids = (content: unknown): Node[] => {
+  if (Array.isArray(content)) return content as Node[];
+  return (content as { children?: Node[] } | null | undefined)?.children ?? [];
+};
+
+const fence = (code: string, lang = '') => `\`\`\`${lang}\n${code}\n\`\`\``;
+
+function inline(nodes: Node[]): string {
+  return nodes
+    .map((node) => {
+      if (node.type === 'text') {
+        let out = node.text ?? '';
+        if (!out) return '';
+        if (node.code) out = `\`${out}\``;
+        if (node.bold) out = `**${out}**`;
+        if (node.italic) out = `_${out}_`;
+        if (node.strikethrough) out = `~~${out}~~`;
+        return out;
+      }
+      if (node.type === 'a')
+        return `[${inline(node.children ?? [])}](${node.url ?? ''})`;
+      if (node.type === 'img') return `![${node.alt ?? ''}](${node.url ?? ''})`;
+      if (node.type === 'break') return '\n';
+      return inline(node.children ?? []);
+    })
+    .join('');
+}
+
+const indent = (text: string, pad: string) =>
+  text
+    .split('\n')
+    .map((line) => (line ? pad + line : pad.trimEnd()))
+    .join('\n');
+
+function list(node: Node, ordered: boolean): string {
+  return (node.children ?? [])
+    .map((item, i) => {
+      const marker = ordered ? `${i + 1}. ` : '- ';
+      const body = (item.children ?? [])
+        .map((child) =>
+          child.type === 'ul' || child.type === 'ol'
+            ? `\n${indent(block(child), '  ')}`
+            : inline(child.children ?? [child])
+        )
+        .join('');
+      return marker + body;
+    })
+    .join('\n');
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const richText = (value: unknown) => blocks(kids(value));
+const arr = (value: unknown) =>
+  Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+
+/** Plain-Markdown form of each embed. */
+function embed(name: string, props: Record<string, unknown>): string {
+  switch (name) {
+    case 'accordion':
+      return `### ${text(props.heading)}\n\n${richText(props.docText)}`;
+    case 'accordionBlock':
+      return arr(props.accordionItems)
+        .map((item) => `### ${text(item.heading)}\n\n${richText(item.docText)}`)
+        .join('\n\n');
+    case 'Callout':
+      return indent(
+        `**${text(props.variant) || 'note'}**\n\n${richText(props.body)}`,
+        '> '
+      );
+    case 'cardGrid':
+      return arr(props.cards)
+        .map(
+          (card) =>
+            `- [${text(card.title)}](${text(card.link)}): ${text(card.description)}`
+        )
+        .join('\n');
+    case 'codeTabs':
+      return arr(props.tabs)
+        .map(
+          (tab) =>
+            `#### ${text(tab.name)}\n\n${fence(text(tab.content).replaceAll('�', ' '), text(tab.language))}`
+        )
+        .join('\n\n');
+    case 'fileStructure':
+      return (
+        fence(
+          arr(props.fileStructure)
+            .map(
+              (entry) =>
+                `${entry.type === 'folder' ? 'dir ' : 'file'} ${text(entry.name)}`
+            )
+            .join('\n')
+        ) + (text(props.caption) ? `\n\n_${text(props.caption)}_` : '')
+      );
+    case 'imageEmbed': {
+      const image = (props.image ?? {}) as Record<string, unknown>;
+      const caption = text(props.caption);
+      return `![${text(image.alt)}](${text(image.src)})${caption ? `\n\n_Figure: ${caption}_` : ''}`;
+    }
+    case 'recipe':
+      return [
+        text(props.title) && `### ${text(props.title)}`,
+        text(props.description),
+        fence(text(props.code).replaceAll('�', ' '), 'typescript'),
+        arr(props.instruction)
+          .map(
+            (step, i) =>
+              `${i + 1}. **${text(step.header)}**: ${text(step.itemDescription)}`
+          )
+          .join('\n'),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+    case 'scrollShowcase':
+      return arr(props.showcaseItems)
+        .map((item) => `### ${text(item.title)}\n\n${richText(item.content)}`)
+        .join('\n\n');
+    case 'typeDefinition':
+      return arr(props.property)
+        .map(
+          (prop) =>
+            `- \`${text(prop.name)}\` (${text(prop.type)}${prop.required ? ', required' : ''}${prop.experimental ? ', experimental' : ''}): ${richText(prop.description).replaceAll('\n', ' ')}`
+        )
+        .join('\n');
+    case 'youtube':
+      return `[${text(props.caption) || 'Video'}](${text(props.embedSrc)})`;
+    default:
+      return '';
+  }
+}
+
+function block(node: Node): string {
+  const heading = /^h([1-6])$/.exec(node.type);
+  if (heading)
+    return `${'#'.repeat(Number(heading[1]))} ${inline(node.children ?? [])}`;
+  switch (node.type) {
+    case 'p':
+      return inline(node.children ?? []);
+    case 'ul':
+      return list(node, false);
+    case 'ol':
+      return list(node, true);
+    case 'blockquote':
+      return indent(blocks(node.children ?? []), '> ');
+    case 'code_block':
+      return fence(
+        node.value ??
+          (node.children ?? [])
+            .map((line) => inline(line.children ?? []))
+            .join('\n'),
+        node.lang
+      );
+    case 'hr':
+      return '---';
+    case 'mdxJsxFlowElement':
+      return embed(node.name ?? '', node.props ?? {});
+    default:
+      return '';
+  }
+}
+
+function blocks(nodes: Node[]): string {
+  return nodes.map(block).filter(Boolean).join('\n\n');
+}
+
+/** A docs page as Markdown, with every embed in plain-Markdown form. */
+export const docToMarkdown = (doc: Doc) =>
+  `# ${doc.title}\n\n${blocks(kids(doc.body))}\n`;

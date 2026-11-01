@@ -1,0 +1,66 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { TinaRichTextContent } from '@tinacms/astro/types';
+import Icon from '../ui/Icon.astro';
+import { components } from './index';
+
+type Variant =
+  | 'warning'
+  | 'info'
+  | 'success'
+  | 'error'
+  | 'idea'
+  | 'lock'
+  | 'api';
+type Props = { body?: TinaRichTextContent; variant?: Variant };
+
+const variants = {
+  warning: {
+    border: 'border-x-amber-500',
+    icon: 'text-amber-500',
+    name: 'warning',
+  },
+  info: {
+    border: 'border-x-brand-secondary',
+    icon: 'text-brand-secondary',
+    name: 'info',
+  },
+  success: {
+    border: 'border-x-green-600',
+    icon: 'text-green-600',
+    name: 'check',
+  },
+  error: { border: 'border-x-red-500', icon: 'text-red-500', name: 'x' },
+  idea: {
+    border: 'border-x-brand-tertiary-hover',
+    icon: 'text-brand-tertiary-hover',
+    name: 'lightbulb',
+  },
+  lock: {
+    border: 'border-x-neutral-text-secondary',
+    icon: 'text-neutral-text-secondary',
+    name: 'lock',
+  },
+  api: {
+    border: 'border-x-brand-primary',
+    icon: 'text-brand-primary',
+    name: 'code',
+  },
+} as const;
+
+const props = Astro.props;
+const { body, variant = 'warning' } = props;
+const style = variants[variant] ?? variants.info;
+---
+<blockquote class:list={[`callout callout-${variant} relative my-4 overflow-hidden rounded-lg border-l-4 bg-neutral-background-secondary shadow-sm`, style.border]}>
+  <div class="flex items-start gap-3 px-4">
+    <div data-tina-field={tinaField(props, 'variant')} class="relative top-5 left-1" title={variant}>
+      <Icon name={style.name} class:list={['size-5', style.icon]} />
+      <span class="sr-only">{variant}</span>
+    </div>
+    <div data-tina-field={tinaField(props, 'body')} class="doc-body min-w-0 py-2 font-light leading-6 text-neutral-text">
+      <TinaMarkdown content={body} components={components} />
+    </div>
+  </div>
+</blockquote>

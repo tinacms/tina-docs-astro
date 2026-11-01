@@ -1,0 +1,17 @@
+---
+import { type FileEntry, fileTreeRows } from '../../lib/file-tree';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  entries: FileEntry[];
+}
+
+const rows = fileTreeRows(Astro.props.entries);
+---
+{rows.map(({ name, isFolder, level }) => (
+  <div class="flex items-center gap-1 py-0.5" style={`padding-left:${level * 1.25}rem`}>
+    {isFolder ? <Icon name="chevron-down" class="h-4 w-4 flex-shrink-0 text-neutral-text-secondary" /> : <span class="w-4 flex-shrink-0"></span>}
+    <Icon name={isFolder ? 'folder' : 'document'} class:list={['h-4 w-4 flex-shrink-0', isFolder ? 'text-blue-500' : 'text-neutral-text-secondary']} />
+    <span class:list={['whitespace-nowrap pr-2 text-neutral-text', isFolder && 'font-medium']}>{name}</span>
+  </div>
+))}

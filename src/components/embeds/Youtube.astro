@@ -1,0 +1,20 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+
+type Props = { embedSrc?: string; caption?: string; minutes?: string };
+
+const props = Astro.props;
+const { embedSrc = '', caption, minutes } = props;
+const allowed =
+  /^https:\/\/(www\.youtube(-nocookie)?\.com\/embed\/[\w-]+)(\?[\w=&%-]*)?$/.test(
+    embedSrc
+  );
+---
+{allowed && (
+  <div class="my-6 flex flex-col gap-2" data-tina-field={tinaField(props, 'embedSrc')}>
+    <div class="relative aspect-video w-full">
+      <iframe src={embedSrc} title={caption || 'Video'} loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" class="absolute top-0 left-0 size-full rounded-xl"></iframe>
+    </div>
+    {(caption || minutes) && <div class="font-tuner text-sm text-neutral-text-secondary">Video: {caption}{minutes && ` (${minutes} minutes)`}</div>}
+  </div>
+)}

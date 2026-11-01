@@ -1,0 +1,16 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import { type FileEntry } from '../../lib/file-tree';
+import FileTree from './FileTree.astro';
+
+type Props = { fileStructure?: FileEntry[]; caption?: string };
+
+const props = Astro.props;
+const { fileStructure = [], caption } = props;
+---
+<figure class="my-8" data-tina-field={tinaField(props, 'fileStructure')}>
+  <div class="overflow-hidden rounded-xl border border-neutral-border bg-background-brand-code shadow-md">
+    <div class="mr-4 overflow-x-auto p-4 font-mono text-sm"><FileTree entries={fileStructure} /></div>
+  </div>
+  {caption && <figcaption class="mt-2 font-tuner text-sm text-neutral-text-secondary">{caption}</figcaption>}
+</figure>

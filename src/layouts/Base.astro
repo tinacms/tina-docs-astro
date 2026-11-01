@@ -1,0 +1,97 @@
+---
+import { sanitizeImageSrc } from '@tinacms/astro/sanitize';
+import TinaIsland from '@tinacms/astro/TinaIsland.astro';
+import Header from '../components/layout/Header.astro';
+import Sidebar from '../components/layout/Sidebar.astro';
+import ThemeSelector from '../components/layout/ThemeSelector.astro';
+import { navWrapper } from '../lib/islands';
+import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
+import type { NavData } from '../lib/nav';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  locale?: Locale;
+  current: string;
+  nav: NavData | null | undefined;
+  siteTitle?: string;
+  theme?: string;
+  markdownUrl?: string;
+  alternates?: Partial<Record<Locale, string>>;
+  canonical?: string;
+  ogImage?: string | null;
+  siteUrl?: string;
+}
+
+const {
+  title,
+  description,
+  locale = defaultLocale,
+  current,
+  nav,
+  siteTitle = '',
+  theme = 'default',
+  markdownUrl,
+  alternates = {},
+  canonical,
+  ogImage,
+  siteUrl = '',
+} = Astro.props;
+const ogSrc = sanitizeImageSrc(ogImage);
+const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
+---
+<!doctype html>
+<html lang={locale} class={`theme-${theme}`}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {ogUrl && <meta property="og:image" content={ogUrl} />}
+    {ogUrl && <meta name="twitter:card" content="summary_large_image" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
+    {localeKeys.filter((key) => alternates[key]).map((key) => (
+      <link rel="alternate" hreflang={key} href={alternates[key]} />
+    ))}
+    <meta data-pagefind-filter="locale[content]" content={locale} />
+    <script is:inline define:vars={{ theme }}>
+      (function () {
+        var root = document.documentElement;
+        try {
+          var name = localStorage.getItem('theme-name') || theme;
+          var saved = localStorage.getItem('theme');
+          var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          root.className = 'theme-' + name + (dark ? ' dark' : '');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="font-body">
+    <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">Skip to content</a>
+    <div class="flex min-h-screen flex-col bg-background-color">
+      <div class="flex flex-1 flex-col items-center">
+        <div class="relative flex w-full flex-col pb-2">
+          <Header locale={locale} alternates={alternates} nav={nav} current={current} siteTitle={siteTitle} />
+          <div class="mx-auto flex w-full max-w-[2560px] flex-col gap-4 md:flex-row md:p-4">
+            <aside class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
+              <TinaIsland name="nav" wrapper={navWrapper} params={{ locale, current }}>
+                <Sidebar nav={nav} locale={locale} current={current} />
+              </TinaIsland>
+            </aside>
+            <main id="content" class="min-w-0 flex-1" data-pagefind-body>
+              <slot />
+            </main>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ThemeSelector selected={theme} />
+    <script>
+      import '../scripts/behaviors';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,305 @@
+type PagefindResult = {
+  url: string;
+  meta: { title?: string };
+  excerpt: string;
+};
+
+type PagefindApi = {
+  search: (
+    query: string,
+    options: { filters: { locale: string } }
+  ) => Promise<{
+    results: { data: () => Promise<PagefindResult> }[];
+  }>;
+};
+
+const root = document.documentElement;
+
+for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
+  toggle.addEventListener('click', () => {
+    const dark = root.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+    } catch {}
+  });
+}
+
+const themeSelect =
+  document.querySelector<HTMLSelectElement>('[data-theme-name]');
+const activeTheme = [...root.classList]
+  .find((cls) => cls.startsWith('theme-'))
+  ?.slice(6);
+if (themeSelect && activeTheme) themeSelect.value = activeTheme;
+themeSelect?.addEventListener('change', (event) => {
+  const name = (event.target as HTMLSelectElement).value;
+  for (const cls of [...root.classList]) {
+    if (cls.startsWith('theme-')) root.classList.remove(cls);
+  }
+  root.classList.add(`theme-${name}`);
+  try {
+    localStorage.setItem('theme-name', name);
+  } catch {}
+});
+
+const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
+const mobileNavOpen = document.querySelector<HTMLElement>(
+  '[data-mobile-nav-open]'
+);
+const setMobileNav = (open: boolean) => {
+  if (!mobileNav) return;
+  mobileNav.hidden = !open;
+  mobileNavOpen?.setAttribute('aria-expanded', String(open));
+};
+mobileNavOpen?.addEventListener('click', () => setMobileNav(true));
+for (const closer of document.querySelectorAll('[data-mobile-nav-close]')) {
+  closer.addEventListener('click', () => setMobileNav(false));
+}
+
+const picker = document.querySelector<HTMLElement>('[data-tab-picker]');
+const pickerList = picker?.querySelector<HTMLElement>('[data-tab-picker-list]');
+picker
+  ?.querySelector('[data-tab-picker-toggle]')
+  ?.addEventListener('click', () => {
+    if (!pickerList) return;
+    pickerList.hidden = !pickerList.hidden;
+    picker
+      ?.querySelector('[data-tab-picker-toggle] svg')
+      ?.classList.toggle('rotate-180', !pickerList.hidden);
+  });
+for (const option of picker?.querySelectorAll<HTMLElement>(
+  '[data-tab-option]'
+) ?? []) {
+  option.addEventListener('click', () => {
+    const index = option.dataset.tabOption;
+    for (const nav of document.querySelectorAll<HTMLElement>(
+      '[data-tab-nav]'
+    )) {
+      nav.hidden = nav.dataset.tabNav !== index;
+    }
+    const label = picker?.querySelector('[data-tab-picker-label]');
+    if (label) label.textContent = option.textContent;
+    if (pickerList) pickerList.hidden = true;
+    picker
+      ?.querySelector('[data-tab-picker-toggle] svg')
+      ?.classList.remove('rotate-180');
+  });
+}
+
+const kebab = document.querySelector<HTMLElement>('[data-kebab]');
+const kebabPanel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
+kebab?.querySelector('[data-kebab-toggle]')?.addEventListener('click', () => {
+  if (kebabPanel) kebabPanel.hidden = !kebabPanel.hidden;
+});
+document.addEventListener('mousedown', (event) => {
+  const target = event.target as Node;
+  if (kebabPanel && !kebab?.contains(target)) kebabPanel.hidden = true;
+  if (pickerList && !picker?.contains(target)) pickerList.hidden = true;
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setMobileNav(false);
+});
+
+const searchHint = document.querySelector('[data-search-hint]');
+if (searchHint && !/mac|iphone|ipad|ipod/i.test(navigator.userAgent)) {
+  searchHint.textContent = 'Ctrl + K';
+}
+
+const dialog = document.querySelector<HTMLDialogElement>(
+  '[data-search-dialog]'
+);
+const input = dialog?.querySelector<HTMLInputElement>('[data-search-input]');
+const statusEl = dialog?.querySelector<HTMLElement>('[data-search-status]');
+const list = dialog?.querySelector<HTMLUListElement>('[data-search-results]');
+let pagefind: PagefindApi | undefined;
+
+const pagefindUrl = '/pagefind/pagefind.js';
+const loadPagefind = async () => {
+  pagefind ??= (await import(/* @vite-ignore */ pagefindUrl)) as PagefindApi;
+  return pagefind;
+};
+
+const openSearch = () => {
+  dialog?.showModal();
+  input?.focus();
+};
+document
+  .querySelector('[data-search-open]')
+  ?.addEventListener('click', openSearch);
+document.addEventListener('keydown', (event) => {
+  const target = event.target as HTMLElement;
+  const shortcut =
+    (event.key === '/' && !['INPUT', 'TEXTAREA'].includes(target.tagName)) ||
+    (event.key === 'k' && (event.metaKey || event.ctrlKey));
+  if (shortcut) {
+    event.preventDefault();
+    openSearch();
+  }
+});
+
+let latest = 0;
+input?.addEventListener('input', async () => {
+  const ticket = ++latest;
+  const query = input.value.trim();
+  if (!list || !statusEl) return;
+  list.replaceChildren();
+  if (!query) {
+    statusEl.textContent = 'Start searching the llamas...';
+    return;
+  }
+  try {
+    statusEl.textContent = 'Mustering all the Llamas...';
+    const api = await loadPagefind();
+    const { results } = await api.search(query, {
+      filters: { locale: root.lang },
+    });
+    const items = await Promise.all(results.slice(0, 8).map((r) => r.data()));
+    if (ticket !== latest) return;
+    statusEl.textContent = results.length ? '' : 'No Llamas Found...';
+    for (const item of items) {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.className =
+        'group block rounded-lg p-3 transition-colors hover:bg-neutral-background-secondary';
+      const title = document.createElement('strong');
+      title.className = 'font-medium text-brand-primary';
+      title.textContent = item.meta.title ?? item.url;
+      const excerpt = document.createElement('span');
+      excerpt.className =
+        'mt-1 line-clamp-2 block text-sm text-neutral-text-secondary';
+      excerpt.innerHTML = item.excerpt;
+      link.append(title, excerpt);
+      li.append(link);
+      list.append(li);
+    }
+  } catch {
+    statusEl.textContent = 'Search is available after a production build.';
+  }
+});
+
+const tocItems = [...document.querySelectorAll<HTMLElement>('.toc-item')];
+if (tocItems.length) {
+  const byId = new Map(
+    tocItems.flatMap((item) =>
+      item.dataset.tocId ? [[item.dataset.tocId, item] as const] : []
+    )
+  );
+  const top = tocItems.find((item) => 'tocTop' in item.dataset);
+  const activate = (item: HTMLElement | undefined) => {
+    for (const other of tocItems) other.removeAttribute('data-active');
+    item?.setAttribute('data-active', '');
+  };
+  const headings = [...byId.keys()].flatMap((id) => {
+    const heading = document.getElementById(id);
+    return heading ? [heading] : [];
+  });
+  const update = () => {
+    let current: HTMLElement | undefined = top;
+    for (const heading of headings) {
+      if (heading.getBoundingClientRect().top <= window.innerHeight * 0.3) {
+        current = byId.get(heading.id);
+      }
+    }
+    activate(current);
+  };
+  document.addEventListener('scroll', update, { passive: true });
+  update();
+}
+
+const selectTab = (tab: HTMLElement, focus = false) => {
+  const group = tab.closest<HTMLElement>('[data-tabs]');
+  if (!group) return;
+  const tabs = [...group.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const panels = [...group.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+  const index = tabs.indexOf(tab);
+  tabs.forEach((other, i) => {
+    other.setAttribute('aria-selected', String(i === index));
+    other.tabIndex = i === index ? 0 : -1;
+    if (panels[i]) panels[i].hidden = i !== index;
+  });
+  if (focus) tab.focus();
+};
+
+const flash = (label: Element, text: string) => {
+  label.textContent = 'Copied';
+  setTimeout(() => {
+    label.textContent = text;
+  }, 1500);
+};
+
+document.addEventListener('click', async (event) => {
+  const target = event.target as HTMLElement;
+
+  const tab = target.closest<HTMLElement>('[data-tabs] [role="tab"]');
+  if (tab) return selectTab(tab);
+
+  const copy = target.closest<HTMLElement>('[data-copy]');
+  if (copy) {
+    const scope =
+      copy.closest('[data-copy-root]') ??
+      copy
+        .closest('[data-tabs]')
+        ?.querySelector('[role="tabpanel"]:not([hidden])');
+    const code = scope?.querySelector('pre')?.textContent;
+    if (!code) return;
+    await navigator.clipboard.writeText(code);
+    return flash(copy.querySelector('[data-copy-text]') ?? copy, 'Copy');
+  }
+
+  const step = target.closest<HTMLElement>('[data-recipe-step]');
+  if (step) {
+    const section = step.closest<HTMLElement>('[data-recipe]');
+    if (!section) return;
+    const start = Number(step.dataset.start);
+    const end = Number(step.dataset.end);
+    for (const other of section.querySelectorAll('[data-recipe-step]')) {
+      other.setAttribute('aria-pressed', String(other === step));
+    }
+    for (const line of section.querySelectorAll<HTMLElement>('[data-line]')) {
+      const n = Number(line.dataset.line);
+      line.classList.toggle('recipe-hl', n >= start && n <= end);
+    }
+    return;
+  }
+
+  const menu = target.closest<HTMLElement>('[data-copy-menu]');
+  if (!menu) return;
+  const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
+  const toggle = target.closest<HTMLElement>('[data-copy-toggle]');
+  if (toggle && panel) {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    return;
+  }
+  const page = target.closest<HTMLElement>('[data-copy-page]');
+  if (!page) return;
+  const response = await fetch(page.dataset.copyPage ?? '');
+  await navigator.clipboard.writeText(await response.text());
+  if (panel) panel.hidden = true;
+  const label = menu.querySelector('[data-copy-label]');
+  if (label) flash(label, 'Copy');
+});
+
+document.addEventListener('keydown', (event) => {
+  const tab = (event.target as HTMLElement).closest<HTMLElement>(
+    '[data-tabs] [role="tab"]'
+  );
+  if (!tab) return;
+  const tabs = [
+    ...(tab
+      .closest('[data-tabs]')
+      ?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []),
+  ];
+  const i = tabs.indexOf(tab);
+  const last = tabs.length - 1;
+  const moves: Record<string, number> = {
+    ArrowRight: i === last ? 0 : i + 1,
+    ArrowLeft: i === 0 ? last : i - 1,
+    Home: 0,
+    End: last,
+  };
+  if (event.key in moves) {
+    event.preventDefault();
+    selectTab(tabs[moves[event.key]], true);
+  }
+});

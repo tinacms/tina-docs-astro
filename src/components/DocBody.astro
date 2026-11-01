@@ -1,0 +1,29 @@
+---
+import TinaMarkdown from '@tinacms/astro/TinaMarkdown.astro';
+import { tinaField } from '@tinacms/astro/tina-field';
+import type { DocsQuery, DocsZhQuery } from '../../tina/__generated__/types';
+import { docOf } from '../lib/data';
+import { components } from './embeds';
+import CopyMenu from './layout/CopyMenu.astro';
+import { prepareBody } from '../lib/rich-text';
+
+interface Props {
+  doc: DocsQuery | DocsZhQuery;
+  markdownUrl?: string;
+}
+
+const data = docOf(Astro.props.doc);
+const { markdownUrl } = Astro.props;
+const { body } = prepareBody(data?.body, components);
+---
+{data && (
+  <>
+    <div class="flex w-full flex-row items-center justify-between gap-2">
+      <h1 data-tina-field={tinaField(data, 'title')} class="my-4 font-heading text-4xl text-brand-primary">{data.title}</h1>
+      {markdownUrl && <CopyMenu markdownUrl={markdownUrl} />}
+    </div>
+    <div data-tina-field={tinaField(data, 'body')} class="doc-body mt-4 font-body font-light leading-normal tracking-normal">
+      <TinaMarkdown content={body} components={components} />
+    </div>
+  </>
+)}

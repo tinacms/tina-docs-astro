@@ -1,0 +1,45 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const target = process.env.E2E_TARGET;
+const wants = (name: string) => !target || target === name;
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60000,
+  expect: { timeout: 20000 },
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: [['list']],
+  use: { trace: 'on-first-retry', screenshot: 'only-on-failure' },
+  projects: [
+    { name: 'guards', testMatch: /guards\.spec\.ts/ },
+    {
+      name: 'public',
+      testMatch: /public\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4415' },
+    },
+    {
+      name: 'edit',
+      testMatch: /edit\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4413' },
+    },
+  ],
+  webServer: [
+    wants('public') && {
+      name: 'public',
+      command: 'node dist/server/entry.mjs',
+      env: { HOST: '127.0.0.1', PORT: '4415' },
+      url: 'http://127.0.0.1:4415/docs',
+      reuseExistingServer: !process.env.CI,
+    },
+    wants('edit') && {
+      name: 'edit',
+      command:
+        'tinacms dev --datalayer-port 9412 --port 4412 -c "astro dev --port 4413"',
+      url: 'http://localhost:4413/docs',
+      reuseExistingServer: !process.env.CI,
+      timeout: 180000,
+    },
+  ].filter((server) => server !== false),
+});
