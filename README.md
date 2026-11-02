@@ -120,3 +120,4 @@ Run on this template with the 15-page sample (not a 50-page scratch repo):
 
 `pnpm build:local && pnpm test:e2e` runs three Playwright projects: `guards` checks the build-time failures (unknown embed, missing navigation target, heading ids); `public` serves the built output with the Node adapter; `edit` drives `tinacms dev` and the admin iframe. Set `E2E_TARGET=guards`, `public` or `edit` to run one. If you run `astro dev` from an AI agent shell, unset `AI_AGENT`, or Astro detaches the dev server.
 
+
