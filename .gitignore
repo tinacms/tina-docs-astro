@@ -1,6 +1,7 @@
 # Build output
 .astro/
 dist/
+.vercel/
 
 # Tina generated
 tina/__generated__/

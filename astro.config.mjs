@@ -3,6 +3,7 @@ import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import node from '@astrojs/node';
 import sitemap from '@astrojs/sitemap';
+import vercel from '@astrojs/vercel';
 import tailwindcss from '@tailwindcss/vite';
 import tina from '@tinacms/astro/integration';
 import { defineConfig } from 'astro/config';
@@ -42,7 +43,7 @@ export default defineConfig({
   site: process.env.SITE_URL || siteUrl,
   output: 'static',
   devToolbar: { enabled: false },
-  adapter: node({ mode: 'standalone' }),
+  adapter: process.env.VERCEL ? vercel() : node({ mode: 'standalone' }),
   redirects: toAstroRedirects(redirects),
   integrations: [tina(), sitemap(), redirectRules()],
   vite: {

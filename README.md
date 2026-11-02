@@ -22,7 +22,7 @@ Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-loc
 ## How it works
 
 - `output: 'static'`. Docs, navigation and settings are read at build time and prerendered.
-- Each editable region is a `<TinaIsland>`. One on-demand route, `/tina-island/[name]`, re-renders a region from live data while you edit. It is served by the Node adapter.
+- Each editable region is a `<TinaIsland>`. One on-demand route, `/tina-island/[name]`, re-renders a region from live data while you edit. It is served by the Node adapter, or by a function on Vercel.
 - Click-to-edit works in `/admin`: click the title, the body or a field inside an embed to select that form field. Typing updates the preview.
 - Embeds are Astro components using native HTML (`details`, `dialog`, CSS) and small vanilla scripts. Code is highlighted at build time by Astro's `<Code>`.
 
@@ -43,9 +43,15 @@ Every content edit (a page, the navigation, settings, a redirect) reaches the pu
 
 CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not verified in this repo; check it on your first deploy.
 
+## Deploying
+
+- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and keep the Node version at 22 or newer.
+- **Node host**: without `VERCEL`, the build uses `@astrojs/node` and writes `dist/client` and `dist/server`. Run `node dist/server/entry.mjs`.
+- **Other static hosts**: serve `dist/client`.
+
 ## Search, locales, aliases, redirects
 
-- **Search**: Pagefind indexes `dist/client` after `astro build`. Press `/` or use the header button. Results are filtered to the current page's locale. Search needs a build; it shows a hint in dev.
+- **Search**: Pagefind indexes the static output (`dist/client`, or `.vercel/output/static` on Vercel) after `astro build`. Press `/` or use the header button. Results are filtered to the current page's locale. Search needs a build; it shows a hint in dev.
 - **Locales**: `en` at `/docs`, `zh` at `/docs/zh`. Each locale has a docs collection (`docs`, `docsZh`) and a navigation file. A page without a translation returns 404. Pages carry `lang`, `hreflang` and a canonical link.
 - **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
 - **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
