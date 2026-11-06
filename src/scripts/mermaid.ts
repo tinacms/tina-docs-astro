@@ -19,6 +19,17 @@ const show = (node: HTMLElement, svg: string) => {
   output.innerHTML = svg;
   source.hidden = true;
   node.dataset.mermaidState = 'rendered';
+  // Mermaid only names a diagram that sets accTitle or accDescr. The hidden
+  // source is still read as the description.
+  const graphic = output.querySelector('svg');
+  if (!graphic) return;
+  if (!graphic.hasAttribute('aria-labelledby')) {
+    graphic.setAttribute('aria-label', 'Diagram');
+  }
+  if (!graphic.hasAttribute('aria-describedby')) {
+    source.id = `${graphic.id}-source`;
+    graphic.setAttribute('aria-describedby', source.id);
+  }
 };
 
 const fail = (node: HTMLElement) => {

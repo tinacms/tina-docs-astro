@@ -21,6 +21,20 @@ test('mermaid code blocks render as diagrams in light and dark', async ({
   await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
 });
 
+test('diagrams have an accessible name and description', async ({ page }) => {
+  await page.goto('/docs/tinadocs-features/code-components');
+  const graphic = page.locator('[data-mermaid-output] svg').first();
+  await expect(graphic).toHaveAccessibleName('Diagram');
+  await expect(graphic).toHaveAccessibleDescription(/flowchart TD/);
+  const results = await new AxeBuilder({ page })
+    .include('[data-mermaid]')
+    .analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical'
+  );
+  expect(serious.map((v) => v.id)).toEqual([]);
+});
+
 test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
