@@ -17,7 +17,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm check
+      # Real content first, so the build guards still protect the repo's docs.
       - run: pnpm build:local
+        env:
+          CI: 'true'
+      # Tests must not depend on the sample docs or sample images: keep only
+      # the files the app itself references (favicons and the 404 image).
+      - name: Remove sample content
+        run: |
+          rm -rf content
+          find public -type f ! -path public/favicon.svg ! -path public/favicon.ico ! -path public/img/404-image.jpg -delete
+      - run: pnpm build:e2e
         env:
           CI: 'true'
       - run: pnpm exec playwright install --with-deps chromium
@@ -35,6 +45,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Tests must not depend on the sample docs or sample images: keep only
+      # the files the app itself references (favicons and the 404 image).
+      - name: Remove sample content
+        run: |
+          rm -rf content
+          find public -type f ! -path public/favicon.svg ! -path public/favicon.ico ! -path public/img/404-image.jpg -delete
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --project=edit
         env:

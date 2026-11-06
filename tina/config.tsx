@@ -10,8 +10,13 @@ const branch =
   process.env.HEAD ||
   'main';
 
+// Test-only: a repo-relative folder holding a `content/` tree (see README, Tests).
+// Tina resolves localContentPath from this `tina` folder; unset keeps the repo root.
+const e2eContentRoot = process.env.E2E_CONTENT_ROOT;
+
 export default defineConfig({
   branch,
+  ...(e2eContentRoot && { localContentPath: `../${e2eContentRoot}` }),
   clientId: process.env.TINA_CLIENT_ID || null,
   token: process.env.TINA_TOKEN || null,
   build: { outputFolder: 'admin', publicFolder: 'public' },

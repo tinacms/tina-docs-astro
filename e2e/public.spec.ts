@@ -19,7 +19,7 @@ test('docs page ships no bridge request, form payload or React', async ({
   expect(scripts.some((source) => /react(-dom)?\b/i.test(source))).toBe(false);
 });
 
-test('every shipped embed renders on the sample page', async ({ page }) => {
+test('every shipped embed renders on the fixture page', async ({ page }) => {
   await page.goto('/docs/guides/embeds');
   await expect(page.locator('details.accordion')).toHaveCount(3);
   await expect(page.locator('.callout')).toHaveCount(2);
@@ -29,7 +29,7 @@ test('every shipped embed renders on the sample page', async ({ page }) => {
   await expect(page.locator('dl dt').first()).toBeVisible();
   await expect(page.locator('iframe[src*="youtube.com/embed"]')).toBeVisible();
   await expect(
-    page.locator('img[src="/img/rico-replacement.jpg"]').first()
+    page.locator('main img[src="/favicon.svg"]').first()
   ).toBeVisible();
 });
 
@@ -89,7 +89,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls.length).toBeGreaterThan(10);
+  expect(urls).toHaveLength(10);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -191,7 +191,7 @@ test('the header tab bar marks the section of the current page', async ({
   expect(second.bar).not.toBe('0px');
 });
 
-test('every image on the sample pages loads', async ({ page, request }) => {
+test('every image on the fixture pages loads', async ({ page, request }) => {
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   const pages = [
     ...[...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
@@ -199,7 +199,7 @@ test('every image on the sample pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages.length).toBeGreaterThan(10);
+  expect(pages).toHaveLength(11);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {
@@ -230,7 +230,8 @@ test('every image on the sample pages loads', async ({ page, request }) => {
     for (const src of found.failed) undecodable.add(src);
     for (const src of found.sources) sources.add(src);
   }
-  expect(sources.size).toBeGreaterThan(10);
+  // The header logo is on every page, so this only shows the crawl found images.
+  expect(sources).toContain('/favicon.svg');
   expect([...undecodable]).toEqual([]);
   const broken: string[] = [];
   for (const src of sources) {

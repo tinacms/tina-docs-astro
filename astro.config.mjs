@@ -15,12 +15,12 @@ import {
 } from './src/lib/redirects.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const redirects = readRedirects(root);
+// Test-only: E2E_CONTENT_ROOT points at a folder holding a `content/` tree.
+// Unset or empty means the repo root, which is every real build.
+const contentRoot = resolve(root, process.env.E2E_CONTENT_ROOT || '.');
+const redirects = readRedirects(contentRoot);
 const { siteUrl } = JSON.parse(
-  readFileSync(
-    new URL('./content/settings/config.json', import.meta.url),
-    'utf8'
-  )
+  readFileSync(resolve(contentRoot, 'content/settings/config.json'), 'utf8')
 );
 
 const redirectRules = () => ({
