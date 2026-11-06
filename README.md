@@ -84,12 +84,12 @@ Intentional differences from `tina-docs`:
 
 - Hosting under a sub-path (`base`).
 - The API-schema collection, the API reference embed and the `/api/*` routes.
-- GitHub last-edited metadata ("Last updated by <author>", "See history"). It needs a GitHub API call and token at build time. The page shows only the manual `last_edited` frontmatter date.
+- GitHub last-edited metadata (`Last updated by <author>`, "See history"). It needs a GitHub API call and token at build time. The page shows only the `last_edited` date Tina sets on each save, with no author or history link.
 - The `theme-color` meta tag (tina-docs sets it in `layout.tsx`). Add it to `src/layouts/Base.astro` if you want browser chrome tinting.
 - Mermaid diagrams.
 - Google Tag Manager.
 - `robots.txt` (tina-docs generates it with `next-sitemap`). The sitemap itself is supported.
-- `og:title` and `og:description`. Only `og:image` and `twitter:card` are emitted.
+- `og:title` and `og:description`. Only `og:image` and `twitter:card` are emitted, and only when an OG image URL is set.
 - Open in ChatGPT and Open in Claude in the copy menu.
 - The global error page ("Sorry, Friend! Something went wrong!"). Only `404.astro` exists.
 
