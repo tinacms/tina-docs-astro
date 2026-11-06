@@ -59,7 +59,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 
 ## Diagrams
 
-A code block with the language `mermaid` renders as a diagram in the browser, using the site's light or dark mode. If Mermaid can't parse it, or JavaScript is off, the source stays visible as code.
+A code block with the language `mermaid` renders as a diagram in the browser, using the site's light or dark mode. A placeholder shows while Mermaid loads. If Mermaid can't load or parse it, or JavaScript is off, the source shows as code.
 
 ## Markdown URLs
 

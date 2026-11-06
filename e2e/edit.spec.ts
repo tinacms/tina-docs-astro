@@ -16,12 +16,27 @@ test('mermaid diagrams survive a live edit', async ({ page }) => {
     await preview.locator('h1[data-tina-field]').click();
     await expect(title).toBeFocused({ timeout: 2000 });
   }).toPass();
+  // Runs after the page's own observer, so it sees what the browser will paint.
+  await preview.locator('body').evaluate((body) => {
+    const fewest = () =>
+      document.querySelectorAll('[data-mermaid-output] svg').length;
+    body.dataset.fewestDiagrams = String(fewest());
+    new MutationObserver(() => {
+      body.dataset.fewestDiagrams = String(
+        Math.min(Number(body.dataset.fewestDiagrams), fewest())
+      );
+    }).observe(body, { childList: true, subtree: true });
+  });
   await title.press('End');
   await title.pressSequentially(' Live');
   await expect(preview.locator('h1[data-tina-field]')).toHaveText(
     'Code Components Live'
   );
   await expect(diagrams).toHaveCount(total);
+  await expect(preview.locator('body')).toHaveAttribute(
+    'data-fewest-diagrams',
+    String(total)
+  );
 });
 
 test('click-to-edit selects fields and typing updates the preview', async ({

@@ -2,35 +2,71 @@ export {};
 
 const root = document.documentElement;
 const isDark = () => root.classList.contains('dark');
+const rendered = new Map<string, string>();
 let count = 0;
 
-const render = async (all = false) => {
-  const nodes = [
-    ...document.querySelectorAll<HTMLElement>('[data-mermaid]'),
-  ].filter((node) => all || !node.dataset.mermaidDone);
-  if (!nodes.length) return;
-  for (const node of nodes) node.dataset.mermaidDone = 'true';
+const sourceOf = (node: HTMLElement) =>
+  node.querySelector<HTMLElement>('[data-mermaid-source]');
+const outputOf = (node: HTMLElement) =>
+  node.querySelector<HTMLElement>('[data-mermaid-output]');
+const cacheKey = (dark: boolean, node: HTMLElement) =>
+  `${dark}:${sourceOf(node)?.textContent ?? ''}`;
 
-  const { default: mermaid } = await import('mermaid');
+const show = (node: HTMLElement, svg: string) => {
+  const source = sourceOf(node);
+  const output = outputOf(node);
+  if (!source || !output) return;
+  output.innerHTML = svg;
+  source.hidden = true;
+  node.dataset.mermaidState = 'rendered';
+};
+
+const fail = (node: HTMLElement) => {
+  outputOf(node)?.replaceChildren();
+  const source = sourceOf(node);
+  if (source) source.hidden = false;
+  node.dataset.mermaidState = 'failed';
+};
+
+const render = async (all = false) => {
+  const dark = isDark();
+  const pending: HTMLElement[] = [];
+  for (const node of document.querySelectorAll<HTMLElement>('[data-mermaid]')) {
+    if (!all && node.dataset.mermaidState) continue;
+    node.dataset.mermaidState ??= 'loading';
+    // A bridge swap brings back the same source. Restoring it here happens
+    // before the browser paints, so live edits don't flash or move the page.
+    const svg = rendered.get(cacheKey(dark, node));
+    if (svg) show(node, svg);
+    else pending.push(node);
+  }
+  if (!pending.length) return;
+
+  let mermaid: typeof import('mermaid').default;
+  try {
+    ({ default: mermaid } = await import('mermaid'));
+  } catch {
+    for (const node of pending) fail(node);
+    return;
+  }
   mermaid.initialize({
     startOnLoad: false,
     suppressErrorRendering: true,
-    theme: isDark() ? 'dark' : 'default',
+    theme: dark ? 'dark' : 'default',
   });
-  for (const node of nodes) {
-    const source = node.querySelector<HTMLElement>('[data-mermaid-source]');
-    const output = node.querySelector<HTMLElement>('[data-mermaid-output]');
-    if (!source || !output) continue;
+  for (const node of pending) {
+    // A theme change started a newer render that covers these nodes.
+    if (isDark() !== dark) return;
+    if (!node.isConnected) continue;
     try {
       const { svg } = await mermaid.render(
         `mermaid-${++count}`,
-        source.textContent ?? ''
+        sourceOf(node)?.textContent ?? ''
       );
-      output.innerHTML = svg;
-      source.hidden = true;
+      rendered.set(cacheKey(dark, node), svg);
+      show(node, svg);
     } catch {
-      output.replaceChildren();
-      source.hidden = false;
+      fail(node);
     }
   }
 };

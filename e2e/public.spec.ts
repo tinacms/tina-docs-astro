@@ -10,12 +10,58 @@ test('mermaid code blocks render as diagrams in light and dark', async ({
   const total = await diagrams.count();
   await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
   await expect(page.locator('[data-mermaid-source]:visible')).toHaveCount(0);
-  const light = await page.locator('[data-mermaid-output]').first().innerHTML();
+  const nodeFill = () =>
+    page
+      .locator('[data-mermaid-output] svg .node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  const light = await nodeFill();
   await page.evaluate(() => document.documentElement.classList.add('dark'));
-  await expect
-    .poll(() => page.locator('[data-mermaid-output]').first().innerHTML())
-    .not.toBe(light);
+  await expect.poll(nodeFill).not.toBe(light);
   await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+});
+
+test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/mermaid\.core\./, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/docs/tinadocs-features/code-components');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'loading');
+  await expect(diagram.locator('pre')).toBeHidden();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '256px'
+  );
+  release();
+  await expect(diagram.locator('svg')).toBeVisible();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '0px'
+  );
+});
+
+test('a diagram falls back to code when Mermaid fails to load', async ({
+  page,
+}) => {
+  await page.route(/\/mermaid\.core\./, (route) => route.abort());
+  await page.goto('/docs/tinadocs-features/code-components');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'failed');
+  await expect(diagram.locator('pre')).toBeVisible();
+});
+
+test('a diagram stays as code without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/docs/tinadocs-features/code-components');
+  await expect(page.locator('[data-mermaid] pre').first()).toBeVisible();
+  await context.close();
 });
 
 test('a page without a diagram requests no Mermaid code', async ({ page }) => {
@@ -44,12 +90,11 @@ test('invalid mermaid source stays visible as code', async ({ page }) => {
   });
   await page.goto('/docs/tinadocs-features/feature-list');
   await expect(page.locator('#bad')).toHaveAttribute(
-    'data-mermaid-done',
-    'true'
+    'data-mermaid-state',
+    'failed'
   );
   await expect(page.locator('#bad pre')).toBeVisible();
   await expect(page.locator('#bad svg')).toHaveCount(0);
-  await page.waitForTimeout(1000);
   await expect(page.getByText('Syntax error in text')).toHaveCount(0);
 });
 
