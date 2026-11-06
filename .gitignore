@@ -24,3 +24,4 @@ node_modules/
 !/content/docs/
 !/src/pages/docs/
 !/src/pages/docs/**
+!/e2e/fixtures/site/content/docs/

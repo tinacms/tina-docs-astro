@@ -53,7 +53,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 ## Search, locales, aliases, redirects
 
 - **Search**: Pagefind indexes the static output (`dist/client`, or `.vercel/output/static` on Vercel) after `astro build`. Press `/` or use the header button. Results are filtered to the current page's locale. Search needs a build; it shows a hint in dev.
-- **Locales**: `en` at `/docs`, `zh` at `/docs/zh`. Each locale has a docs collection (`docs`, `docsZh`) and a navigation file. A page without a translation returns 404. Pages carry `lang`, `hreflang` and a canonical link.
+- **Locales**: `en` at `/docs`, `zh` at `/docs/zh`. Each locale has a docs collection (`docs`, `docsZh`) and its own navigation collection (`navigationBar`, `navigationBarZh`), whose page picker offers only that locale's docs. A page without a translation returns 404. Pages carry `lang`, `hreflang` and a canonical link.
 - **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
 - **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
 
@@ -97,7 +97,7 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | Item | Status | Reason |
 | --- | --- | --- |
 | `docs` collection | Kept | Same fields, `body` templates as below |
-| `navigation-bar` collection | Kept, `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
+| `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
 | `settings` collection | Kept, trimmed | Theme gallery, roadmap and licence URLs dropped; redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
 | `seo-information` field | Kept | Plain string fields; character-count input dropped |
@@ -129,6 +129,22 @@ Run on this template with the 15-page sample (not a 50-page scratch repo):
 
 `pnpm check` first generates the Tina client (`pnpm codegen`), which `tina/__generated__` needs and a fresh clone does not have.
 
-`pnpm build:local && pnpm test:e2e` runs three Playwright projects: `guards` checks the build-time failures (unknown embed, missing navigation target, heading ids); `public` serves the built output with the Node adapter; `edit` drives `tinacms dev` and the admin iframe. Set `E2E_TARGET=guards`, `public` or `edit` to run one. If you run `astro dev` from an AI agent shell, unset `AI_AGENT`, or Astro detaches the dev server.
+`pnpm build:e2e && pnpm test:e2e` is the whole local flow. The tests read their own small content tree in `e2e/fixtures/site/content`, not `content/`, so you can rewrite or replace the sample docs without touching a test. `build:e2e` builds that fixture by setting `E2E_CONTENT_ROOT=e2e/fixtures/site` (a repo-relative folder holding a `content/` tree; test-only, never set it on Vercel or TinaCloud). It deletes nothing locally. Adding a fixture page means updating the page counts in `e2e/public.spec.ts`.
+
+`test:e2e` runs three Playwright projects: `guards` checks the build-time guard on an embed that is in the Tina schema but missing from the component registry (a mistyped embed name is not caught: it renders as literal text); `public` serves the built output with the Node adapter; `edit` drives `tinacms dev` and the admin iframe. Set `E2E_TARGET=guards`, `public` or `edit` to run one.
+
+Gotchas:
+
+- Running `pnpm test:e2e` after a plain `pnpm build:local`, or with other servers already on ports 4412, 4413 or 4415, serves real content and fails confusingly. Playwright reuses those servers outside CI.
+- From an AI agent shell, unset `AI_AGENT` and `CLAUDECODE`, or Astro detaches the dev server.
+- If another project holds ports 4001 and 9000, pass `--port` and `--datalayer-port` to `tinacms`.
+
+### Replacing the sample docs
+
+CI builds your real `content/` first (so a nav entry with no page or an invalid redirect still fails), then deletes `content/` and every file in `public/` except the three below, builds the fixture, and runs the tests. A green CI therefore means the tests do not depend on your docs or images. When you replace the sample, keep:
+
+- `content/docs-zh` must exist. It may hold only a `.gitkeep`; the Chinese navigation document is needed only when that folder has pages. The English navigation document and `content/settings/config.json` are required.
+- `/favicon.svg`, `/favicon.ico` and `/img/404-image.jpg` in `public/`. The image test fails and names the path if one is missing. If a template change needs another `public/` file, add it to the keep-list in both CI jobs; local runs skip the deletion and will not catch it.
+- Note that the Scroll Showcase embed's default image is `/img/rico-replacement.jpg`, so after you delete that file a new showcase item shows a broken image in the editor.
 
 

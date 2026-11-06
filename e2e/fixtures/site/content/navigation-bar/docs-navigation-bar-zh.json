@@ -1,0 +1,37 @@
+{
+  "lightModeLogo": "/favicon.svg",
+  "darkModeLogo": "/favicon.svg",
+  "tabs": [
+    {
+      "_template": "docsTab",
+      "title": "Docs",
+      "supermenuGroup": [
+        {
+          "title": "简介",
+          "items": [
+            {
+              "slug": "content/docs-zh/index.mdx",
+              "_template": "item"
+            }
+          ]
+        },
+        {
+          "title": "指南",
+          "items": [
+            {
+              "slug": "content/docs-zh/guides/embeds.mdx",
+              "_template": "item"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ctaButtons": {
+    "button1": {
+      "label": "Admin",
+      "link": "/admin/index.html",
+      "variant": "primary-background"
+    }
+  }
+}

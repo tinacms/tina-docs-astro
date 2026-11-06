@@ -1,0 +1,83 @@
+{
+  "lightModeLogo": "/favicon.svg",
+  "darkModeLogo": "/favicon.svg",
+  "tabs": [
+    {
+      "_template": "docsTab",
+      "title": "Docs",
+      "supermenuGroup": [
+        {
+          "title": "Introduction",
+          "items": [
+            {
+              "slug": "content/docs/index.mdx",
+              "_template": "item"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "_template": "docsTab",
+      "title": "Template",
+      "supermenuGroup": [
+        {
+          "title": "Getting started",
+          "items": [
+            {
+              "slug": "content/docs/getting-started/installation.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/getting-started/editing-content.mdx",
+              "_template": "item"
+            }
+          ]
+        },
+        {
+          "title": "Guides",
+          "items": [
+            {
+              "slug": "content/docs/guides/embeds.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/guides/deploying.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/guides/search.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/guides/locales.mdx",
+              "_template": "item"
+            }
+          ]
+        },
+        {
+          "title": "Reference",
+          "items": [
+            {
+              "title": "Advanced",
+              "_template": "items",
+              "items": [
+                {
+                  "slug": "content/docs/reference/advanced/index.mdx",
+                  "_template": "item"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ctaButtons": {
+    "button1": {
+      "label": "Admin",
+      "link": "/admin/index.html",
+      "variant": "primary-background"
+    }
+  }
+}
