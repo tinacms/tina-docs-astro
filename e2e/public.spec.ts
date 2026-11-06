@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('a default build has no theme picker', async ({ page }) => {
+  await page.goto('/docs');
+  await expect(page.locator('[data-theme-name]')).toHaveCount(0);
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {
