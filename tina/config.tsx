@@ -25,7 +25,18 @@ export default defineConfig({
         'content/docs-zh',
         '/docs/zh'
       ),
-      createNavigationCollection(['docs', 'docsZh']),
+      createNavigationCollection(
+        'navigationBar',
+        'Navigation Bar',
+        'content/navigation-bar',
+        'docs'
+      ),
+      createNavigationCollection(
+        'navigationBarZh',
+        'Navigation Bar (中文)',
+        'content/navigation-bar-zh',
+        'docsZh'
+      ),
       settings,
     ],
   },

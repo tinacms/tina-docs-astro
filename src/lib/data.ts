@@ -1,7 +1,13 @@
 import { requestWithMetadata } from '@tinacms/astro';
 import client from '../../tina/__generated__/client';
-import type { DocsQuery, DocsZhQuery } from '../../tina/__generated__/types';
+import type {
+  DocsQuery,
+  DocsZhQuery,
+  NavigationBarQuery,
+  NavigationBarZhQuery,
+} from '../../tina/__generated__/types';
 import { type Locale, locales } from './locales';
+import type { NavData } from './nav';
 
 export const getDoc = (locale: Locale, relativePath: string) => {
   const options = { relativePath };
@@ -11,10 +17,12 @@ export const getDoc = (locale: Locale, relativePath: string) => {
     : requestWithMetadata(client.queries.docsZh(options), primary);
 };
 
-export const getNav = (locale: Locale) =>
-  requestWithMetadata(
-    client.queries.navigationBar({ relativePath: locales[locale].nav })
-  );
+export const getNav = (locale: Locale) => {
+  const options = { relativePath: locales[locale].nav };
+  return locales[locale].collection === 'docs'
+    ? requestWithMetadata(client.queries.navigationBar(options))
+    : requestWithMetadata(client.queries.navigationBarZh(options));
+};
 
 export const getSettings = () =>
   client.queries.settings({ relativePath: 'config.json' });
@@ -55,3 +63,13 @@ export type Doc = DocsQuery['docs'] | DocsZhQuery['docsZh'];
 
 export const docOf = (data: DocsQuery | DocsZhQuery): Doc =>
   'docs' in data ? data.docs : data.docsZh;
+
+/** Unwraps a nav query result. A failed query returns `{}`, which gives `undefined`. */
+export const navOf = (
+  data: NavigationBarQuery | NavigationBarZhQuery | Record<string, never>
+): NavData | undefined =>
+  'navigationBar' in data
+    ? data.navigationBar
+    : 'navigationBarZh' in data
+      ? data.navigationBarZh
+      : undefined;

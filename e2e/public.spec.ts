@@ -242,3 +242,23 @@ test('every image on the sample pages loads', async ({ page, request }) => {
   }
   expect(broken).toEqual([]);
 });
+
+test('each locale shows only its own sidebar', async ({ page }) => {
+  await page.goto('/docs/zh');
+  const zh = page.locator('aside');
+  await expect(zh.locator('a').first()).toBeVisible();
+  await expect(zh).toContainText('简介');
+
+  await page.goto('/docs');
+  const en = page.locator('aside');
+  await expect(en.locator('a').first()).toBeVisible();
+  await expect(en).not.toContainText('简介');
+  await expect(en.locator('a[href^="/docs/zh"]')).toHaveCount(0);
+});
+
+test('the 404 page keeps the English sidebar', async ({ page }) => {
+  await page.goto('/this-page-does-not-exist');
+  const sidebar = page.locator('aside');
+  await expect(sidebar.locator('a').first()).toBeVisible();
+  await expect(sidebar).not.toContainText('简介');
+});
