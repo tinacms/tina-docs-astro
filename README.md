@@ -29,6 +29,7 @@ Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-loc
 ### What the browser receives
 
 - No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used).
+- Pages with a Mermaid diagram load the Mermaid library in the browser (about 1.7 MB before compression). Other pages don't request it.
 - Pages with a `<TinaIsland>` carry a one-line inline script that imports `/admin/bridge.js` only when the page is inside the admin iframe. Outside the iframe it does nothing: no bridge request, no `data-tina-form` payload. So the HTML is not byte-identical to a Tina-free Astro page.
 
 ## Editing and rebuilds
@@ -55,6 +56,10 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 - **Locales**: `en` at `/docs`, `zh` at `/docs/zh`. Each locale has a docs collection (`docs`, `docsZh`) and a navigation file. A page without a translation returns 404. Pages carry `lang`, `hreflang` and a canonical link.
 - **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
 - **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
+
+## Diagrams
+
+A code block with the language `mermaid` renders as a diagram in the browser, using the site's light or dark mode. If Mermaid can't parse it, or JavaScript is off, the source stays visible as code.
 
 ## Markdown URLs
 

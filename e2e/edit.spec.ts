@@ -1,5 +1,29 @@
 import { expect, test } from '@playwright/test';
 
+test('mermaid diagrams survive a live edit', async ({ page }) => {
+  await page.goto(
+    '/admin/index.html#/~/docs/tinadocs-features/code-components'
+  );
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const diagrams = preview.locator('[data-mermaid-output] svg');
+  await expect(diagrams.first()).toBeVisible({ timeout: 30000 });
+  const total = await preview.locator('[data-mermaid]').count();
+  await expect(diagrams).toHaveCount(total);
+
+  const title = page.locator('input[name="title"]');
+  await expect(async () => {
+    await preview.locator('h1[data-tina-field]').click();
+    await expect(title).toBeFocused({ timeout: 2000 });
+  }).toPass();
+  await title.press('End');
+  await title.pressSequentially(' Live');
+  await expect(preview.locator('h1[data-tina-field]')).toHaveText(
+    'Code Components Live'
+  );
+  await expect(diagrams).toHaveCount(total);
+});
+
 test('click-to-edit selects fields and typing updates the preview', async ({
   page,
   context,

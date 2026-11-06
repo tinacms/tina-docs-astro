@@ -1,6 +1,58 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('mermaid code blocks render as diagrams in light and dark', async ({
+  page,
+}) => {
+  await page.goto('/docs/tinadocs-features/code-components');
+  const diagrams = page.locator('[data-mermaid]');
+  await expect(diagrams.first()).toBeVisible();
+  const total = await diagrams.count();
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+  await expect(page.locator('[data-mermaid-source]:visible')).toHaveCount(0);
+  const light = await page.locator('[data-mermaid-output]').first().innerHTML();
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect
+    .poll(() => page.locator('[data-mermaid-output]').first().innerHTML())
+    .not.toBe(light);
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+});
+
+test('a page without a diagram requests no Mermaid code', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', async (response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(await response.text());
+    }
+  });
+  await page.goto('/docs/tinadocs-features/feature-list');
+  await page.waitForLoadState('networkidle');
+  expect(await page.locator('[data-mermaid]').count()).toBe(0);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(scripts.some((source) => source.includes('flowchart'))).toBe(false);
+});
+
+test('invalid mermaid source stays visible as code', async ({ page }) => {
+  await page.route('**/docs/tinadocs-features/feature-list', async (route) => {
+    const response = await route.fetch();
+    const diagram =
+      '<div data-mermaid id="bad"><pre data-mermaid-source>not a diagram ((((</pre><div data-mermaid-output></div></div>';
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace('</main>', `${diagram}</main>`),
+    });
+  });
+  await page.goto('/docs/tinadocs-features/feature-list');
+  await expect(page.locator('#bad')).toHaveAttribute(
+    'data-mermaid-done',
+    'true'
+  );
+  await expect(page.locator('#bad pre')).toBeVisible();
+  await expect(page.locator('#bad svg')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(page.getByText('Syntax error in text')).toHaveCount(0);
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {
