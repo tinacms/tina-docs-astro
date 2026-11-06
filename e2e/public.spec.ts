@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 test('mermaid code blocks render as diagrams in light and dark', async ({
   page,
 }) => {
-  await page.goto('/docs/tinadocs-features/code-components');
+  await page.goto('/docs/guides/diagrams');
   const diagrams = page.locator('[data-mermaid]');
   await expect(diagrams.first()).toBeVisible();
   const total = await diagrams.count();
@@ -22,7 +22,7 @@ test('mermaid code blocks render as diagrams in light and dark', async ({
 });
 
 test('diagrams have an accessible name and description', async ({ page }) => {
-  await page.goto('/docs/tinadocs-features/code-components');
+  await page.goto('/docs/guides/diagrams');
   const graphic = page.locator('[data-mermaid-output] svg').first();
   await expect(graphic).toHaveAccessibleName('Diagram');
   await expect(graphic).toHaveAccessibleDescription(/flowchart TD/);
@@ -44,7 +44,7 @@ test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
     await held;
     await route.continue();
   });
-  await page.goto('/docs/tinadocs-features/code-components');
+  await page.goto('/docs/guides/diagrams');
   const diagram = page.locator('[data-mermaid]').first();
   await expect(diagram).toHaveAttribute('data-mermaid-state', 'loading');
   await expect(diagram.locator('pre')).toBeHidden();
@@ -64,7 +64,7 @@ test('a diagram falls back to code when Mermaid fails to load', async ({
   page,
 }) => {
   await page.route(/\/mermaid\.core\./, (route) => route.abort());
-  await page.goto('/docs/tinadocs-features/code-components');
+  await page.goto('/docs/guides/diagrams');
   const diagram = page.locator('[data-mermaid]').first();
   await expect(diagram).toHaveAttribute('data-mermaid-state', 'failed');
   await expect(diagram.locator('pre')).toBeVisible();
@@ -73,7 +73,7 @@ test('a diagram falls back to code when Mermaid fails to load', async ({
 test('a diagram stays as code without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto('/docs/tinadocs-features/code-components');
+  await page.goto('/docs/guides/diagrams');
   await expect(page.locator('[data-mermaid] pre').first()).toBeVisible();
   await context.close();
 });
@@ -85,7 +85,7 @@ test('a page without a diagram requests no Mermaid code', async ({ page }) => {
       scripts.push(await response.text());
     }
   });
-  await page.goto('/docs/tinadocs-features/feature-list');
+  await page.goto('/docs/guides/search');
   await page.waitForLoadState('networkidle');
   expect(await page.locator('[data-mermaid]').count()).toBe(0);
   expect(scripts.length).toBeGreaterThan(0);
@@ -93,7 +93,7 @@ test('a page without a diagram requests no Mermaid code', async ({ page }) => {
 });
 
 test('invalid mermaid source stays visible as code', async ({ page }) => {
-  await page.route('**/docs/tinadocs-features/feature-list', async (route) => {
+  await page.route('**/docs/guides/search', async (route) => {
     const response = await route.fetch();
     const diagram =
       '<div data-mermaid id="bad"><pre data-mermaid-source>not a diagram ((((</pre><div data-mermaid-output></div></div>';
@@ -102,7 +102,7 @@ test('invalid mermaid source stays visible as code', async ({ page }) => {
       body: (await response.text()).replace('</main>', `${diagram}</main>`),
     });
   });
-  await page.goto('/docs/tinadocs-features/feature-list');
+  await page.goto('/docs/guides/search');
   await expect(page.locator('#bad')).toHaveAttribute(
     'data-mermaid-state',
     'failed'
@@ -200,7 +200,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(10);
+  expect(urls).toHaveLength(11);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -310,7 +310,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(11);
+  expect(pages).toHaveLength(12);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {

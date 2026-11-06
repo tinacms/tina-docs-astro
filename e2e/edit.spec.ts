@@ -120,7 +120,7 @@ test('the nav island returns each locale its own links', async ({
 
 test('mermaid diagrams survive a live edit', async ({ page }) => {
   await page.goto(
-    '/admin/index.html#/~/docs/tinadocs-features/code-components'
+    '/admin/index.html#/~/docs/guides/diagrams'
   );
   await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
   const preview = page.frameLocator('#tina-iframe');
@@ -148,7 +148,7 @@ test('mermaid diagrams survive a live edit', async ({ page }) => {
   await title.press('End');
   await title.pressSequentially(' Live');
   await expect(preview.locator('h1[data-tina-field]')).toHaveText(
-    'Code Components Live'
+    'Diagrams Live'
   );
   await expect(diagrams).toHaveCount(total);
   await expect(preview.locator('body')).toHaveAttribute(
