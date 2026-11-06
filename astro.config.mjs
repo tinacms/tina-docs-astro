@@ -40,7 +40,9 @@ const redirectRules = () => ({
 });
 
 export default defineConfig({
-  site: process.env.SITE_URL || siteUrl,
+  // Blank means "no site": Astro rejects an empty string, and pages then emit
+  // bare-path canonical and OG image URLs.
+  site: process.env.SITE_URL || siteUrl || undefined,
   output: 'static',
   devToolbar: { enabled: false },
   adapter: process.env.VERCEL ? vercel() : node({ mode: 'standalone' }),
