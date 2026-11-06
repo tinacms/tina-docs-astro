@@ -15,9 +15,9 @@ test('mermaid code blocks render as diagrams in light and dark', async ({
       .locator('[data-mermaid-output] svg .node rect')
       .first()
       .evaluate((rect) => getComputedStyle(rect).fill);
-  const light = await nodeFill();
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
   await page.evaluate(() => document.documentElement.classList.add('dark'));
-  await expect.poll(nodeFill).not.toBe(light);
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
   await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
 });
 
