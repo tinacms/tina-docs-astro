@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { parseMDX } from '@tinacms/mdx';
+import { embedTemplates } from '../tina/templates/embeds';
+import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { isLocalPath } from '../src/lib/redirects';
@@ -107,5 +110,105 @@ test.describe('build guards', () => {
         { name: 'f', type: 'file', parentId: 'a' },
       ]).map((row) => `${row.level}:${row.name}`)
     ).toEqual(['0:a', '1:b', '2:again', '3:f']);
+  });
+});
+
+// Markdown tables are built with the real Tina parser, so a parser upgrade that
+// changes the node shape fails here instead of silently dropping tables.
+const bodyField = {
+  name: 'body',
+  type: 'rich-text',
+  templates: embedTemplates,
+} as Parameters<typeof parseMDX>[1];
+const parse = (source: string) =>
+  parseMDX(source, bodyField, (url) => url) as { children: TableNode[] };
+type TableNode = { type: string; children?: TableNode[]; text?: string };
+const toMarkdown = (source: string) =>
+  docToMarkdown({ title: 'T', body: parse(source) });
+/** Each row of the first table in the parsed Markdown, as plain cell text. */
+const tableRows = (markdown: string) => {
+  const tables = parse(markdown).children.filter((n) => n.type === 'table');
+  expect(tables).toHaveLength(1);
+  const plain = (n: TableNode): string =>
+    n.text ?? (n.children ?? []).map(plain).join('');
+  return (tables[0]?.children ?? []).map((tr) =>
+    (tr.children ?? []).map(plain)
+  );
+};
+
+test.describe('tables in Markdown output', () => {
+  test('a pipe table survives the round trip', () => {
+    const out = toMarkdown('| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |');
+    expect(out).toContain('| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |');
+    expect(tableRows(out)).toEqual([
+      ['A', 'B'],
+      ['1', '2'],
+      ['3', '4'],
+    ]);
+  });
+
+  test('a | in a cell stays in its cell', () => {
+    const out = toMarkdown('| A | B |\n| --- | --- |\n| x \\| y | `a\\|b` |');
+    expect(out).toContain('| x \\| y | `a\\|b` |');
+    expect(tableRows(out)).toEqual([
+      ['A', 'B'],
+      ['x | y', 'a|b'],
+    ]);
+  });
+
+  test('bold, italic, code, links and images keep their Markdown form', () => {
+    const out = toMarkdown(
+      '| A |\n| --- |\n| **b** _i_ `c` [l](/x) ![alt](/y.png) |'
+    );
+    expect(out).toContain('| **b** _i_ `c` [l](/x) ![alt](/y.png) |');
+  });
+
+  test('an empty cell is exactly two spaces', () => {
+    const out = toMarkdown('| A | B |\n| --- | --- |\n| 1 |  |');
+    expect(out).toContain('\n| 1 |  |');
+    expect(tableRows(out)[1]).toEqual(['1', '']);
+  });
+
+  test('a newline in a cell becomes one space', () => {
+    const out = toMarkdown('| A |\n| --- |\n| a&#10;b |');
+    expect(out).toContain('\n| a b |');
+  });
+
+  test('a header-only table emits the header and separator', () => {
+    const out = toMarkdown('| A | B |\n| --- | --- |');
+    expect(out).toBe('# T\n\n| A | B |\n| --- | --- |\n');
+  });
+
+  test('a table with no rows, or only empty rows, emits nothing', () => {
+    const para = { type: 'p', children: [{ type: 'text', text: 'x' }] };
+    for (const children of [[], [{ type: 'tr', children: [] }]]) {
+      expect(
+        docToMarkdown({
+          title: 'T',
+          body: { children: [para, { type: 'table', children }, para] },
+        })
+      ).toBe('# T\n\nx\n\nx\n');
+    }
+  });
+
+  test('a table inside a Callout is quoted line by line', () => {
+    const out = toMarkdown(
+      '<Callout\n  variant="note"\n  body={<>\n| A | B |\n| --- | --- |\n| 1 | 2 |\n</>}\n/>'
+    );
+    expect(out).toContain('> | A | B |\n> | --- | --- |\n> | 1 | 2 |');
+  });
+
+  test('a table inside accordion, accordionBlock and scrollShowcase sits under its heading', () => {
+    const cell = '| A |\n| --- |\n| 1 |';
+    const out = toMarkdown(
+      [
+        `<accordion\n  heading="One"\n  docText={<>\n${cell}\n</>}\n/>`,
+        `<accordionBlock\n  accordionItems={[{ heading: "Two", docText: "${cell.replaceAll('\n', '\\n')}" }]}\n/>`,
+        `<scrollShowcase\n  showcaseItems={[{ title: "Three", content: "${cell.replaceAll('\n', '\\n')}" }]}\n/>`,
+      ].join('\n\n')
+    );
+    for (const title of ['One', 'Two', 'Three']) {
+      expect(out).toContain(`### ${title}\n\n| A |\n| --- |\n| 1 |`);
+    }
   });
 });

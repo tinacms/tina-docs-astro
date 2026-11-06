@@ -66,6 +66,23 @@ function list(node: Node, ordered: boolean): string {
     .join('\n');
 }
 
+/**
+ * A GFM pipe table. The first row with cells is the header (the parser has no
+ * `th`). Cell text is one line with `|` escaped, so it stays in its cell.
+ */
+function table(node: Node): string {
+  const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  const [header, ...body] = (node.children ?? [])
+    .map((tr) =>
+      (tr.children ?? []).map((cell) =>
+        inline([cell]).replaceAll('\n', ' ').replaceAll('|', '\\|').trim()
+      )
+    )
+    .filter((cells) => cells.length > 0);
+  if (!header) return '';
+  return [header, header.map(() => '---'), ...body].map(row).join('\n');
+}
+
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const richText = (value: unknown) => blocks(kids(value));
 const arr = (value: unknown) =>
@@ -158,6 +175,8 @@ function block(node: Node): string {
       return list(node, false);
     case 'ol':
       return list(node, true);
+    case 'table':
+      return table(node);
     case 'blockquote':
       return indent(blocks(node.children ?? []), '> ');
     case 'code_block':
