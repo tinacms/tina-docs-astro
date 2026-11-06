@@ -5,7 +5,7 @@ import Icon from './ui/Icon.astro';
 import Toc from './layout/Toc.astro';
 import Base from '../layouts/Base.astro';
 import { components } from './embeds';
-import { docOf, getDoc, getNav, getSettings } from '../lib/data';
+import { docOf, getDoc, getNav, getSettings, navOf } from '../lib/data';
 import { docWrapper } from '../lib/islands';
 import { type Locale, localeKeys } from '../lib/locales';
 import {
@@ -33,14 +33,15 @@ const [{ data }, { data: navData }, settings] = await Promise.all([
   getSettings(),
 ]);
 const doc = docOf(data);
+const nav = navOf(navData);
 
-if (!navData?.navigationBar) {
+if (!nav) {
   throw new Error(`Navigation for "${locale}" could not be loaded`);
 }
 const current = docUrl(locale, slug);
-const tree = navTree(navData.navigationBar, locale, current);
+const tree = navTree(nav, locale, current);
 const known = await knownUrls();
-for (const tab of navTabs(navData.navigationBar, locale)) {
+for (const tab of navTabs(nav, locale)) {
   assertNavTargets(tab.tree, known);
 }
 const { toc } = prepareBody(doc.body, components);
@@ -84,7 +85,7 @@ const lastEdited = doc.last_edited
   description={doc.seo?.description ?? settings.data.settings.description ?? undefined}
   locale={locale}
   current={current}
-  nav={navData.navigationBar}
+  nav={nav}
   siteTitle={settings.data.settings.title ?? ''}
   ogImage={doc.seo?.ogImage ?? settings.data.settings.defaultOGImage}
   siteUrl={site}

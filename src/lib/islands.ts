@@ -1,8 +1,12 @@
 import type { IslandRegistry } from '@tinacms/astro/experimental';
 
+import type {
+  NavigationBarQuery,
+  NavigationBarZhQuery,
+} from '../../tina/__generated__/types';
 import DocBody from '../components/DocBody.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
-import { getDoc, getNav } from './data';
+import { getDoc, getNav, navOf } from './data';
 import { type Locale, defaultLocale } from './locales';
 import { isSafeRelativePath, markdownUrlOf } from './routes';
 
@@ -34,7 +38,9 @@ export const islands: IslandRegistry = {
     component: Sidebar,
     wrapper: navWrapper,
     propsFromData: (data, params) => ({
-      nav: (data as { data?: { navigationBar?: unknown } }).data?.navigationBar,
+      nav: navOf(
+        (data as { data: NavigationBarQuery | NavigationBarZhQuery }).data
+      ),
       locale: asLocale(params.get('locale')),
       current: params.get('current') ?? '',
     }),

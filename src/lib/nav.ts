@@ -1,4 +1,7 @@
-import type { NavigationBarQuery } from '../../tina/__generated__/types';
+import type {
+  NavigationBarQuery,
+  NavigationBarZhQuery,
+} from '../../tina/__generated__/types';
 import type { Locale } from './locales';
 import { docUrl, slugOf } from './routes';
 
@@ -6,7 +9,9 @@ export type NavNode =
   | { kind: 'group'; title: string; children: NavNode[] }
   | { kind: 'page'; title: string; url: string };
 
-export type NavData = NavigationBarQuery['navigationBar'];
+export type NavData =
+  | NavigationBarQuery['navigationBar']
+  | NavigationBarZhQuery['navigationBarZh'];
 
 type RawItem = {
   title?: string | null;

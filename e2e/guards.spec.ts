@@ -4,6 +4,7 @@ import { embedTemplates } from '../tina/templates/embeds';
 import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
+import { createNavigationCollection } from '../tina/collections/navigation-bar';
 import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
 
@@ -54,6 +55,22 @@ test.describe('build guards', () => {
       'missing page: /docs/gone'
     );
     expect(() => assertNavTargets(tree, new Set(['/docs/gone']))).not.toThrow();
+  });
+
+  test('every page picker in a navigation collection names only its own docs collection', () => {
+    const references: unknown[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node !== 'object' || node === null) return;
+      if ('type' in node && node.type === 'reference') references.push(node);
+      for (const value of Object.values(node)) walk(value);
+    };
+    walk(createNavigationCollection('navigationBarZh', 'Nav', 'p', 'docsZh'));
+    // A page directly in a group, then in submenus 1, 2 and 3
+    expect(references.length).toBeGreaterThanOrEqual(4);
+    for (const reference of references) {
+      expect(reference).toMatchObject({ collections: ['docsZh'] });
+    }
   });
 
   test('heading ids stay unique when a generated id collides', () => {
