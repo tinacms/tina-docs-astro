@@ -1,6 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('a default build makes no Google Tag Manager request', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('/docs');
+  await page.waitForLoadState('networkidle');
+  expect(requests.some((url) => url.includes('googletagmanager'))).toBe(false);
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {

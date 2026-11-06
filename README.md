@@ -56,6 +56,10 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 - **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
 - **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
 
+## Analytics
+
+Set `PUBLIC_GTM_ID` at build time to load Google Tag Manager. It loads in production builds only, and not in the admin preview.
+
 ## Markdown URLs
 
 Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`.

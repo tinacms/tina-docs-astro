@@ -40,6 +40,7 @@ const {
 } = Astro.props;
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
+const gtmId = import.meta.env.PROD ? import.meta.env.PUBLIC_GTM_ID : undefined;
 ---
 <!doctype html>
 <html lang={locale} class={`theme-${theme}`}>
@@ -48,6 +49,19 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
+    {gtmId && (
+      <script is:inline define:vars={{ gtmId }}>
+        // Skipped in the admin preview, so editors don't count as visitors.
+        if (window.self === window.top) {
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+          var gtm = document.createElement('script');
+          gtm.async = true;
+          gtm.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtmId);
+          document.head.append(gtm);
+        }
+      </script>
+    )}
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {ogUrl && <meta property="og:image" content={ogUrl} />}
