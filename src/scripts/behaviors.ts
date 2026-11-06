@@ -266,6 +266,14 @@ document.addEventListener('click', async (event) => {
   if (!menu) return;
   const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
   const toggle = target.closest<HTMLElement>('[data-copy-toggle]');
+  const closePanel = () => {
+    if (!panel) return;
+    const button = menu.querySelector<HTMLElement>('[data-copy-toggle]');
+    const hadFocus = panel.contains(document.activeElement);
+    panel.hidden = true;
+    button?.setAttribute('aria-expanded', 'false');
+    if (hadFocus) button?.focus();
+  };
   if (toggle && panel) {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
@@ -279,14 +287,14 @@ document.addEventListener('click', async (event) => {
     return;
   }
   if (target.closest('[data-llm]')) {
-    if (panel) panel.hidden = true;
+    closePanel();
     return;
   }
   const page = target.closest<HTMLElement>('[data-copy-page]');
   if (!page) return;
   const response = await fetch(page.dataset.copyPage ?? '');
   await navigator.clipboard.writeText(await response.text());
-  if (panel) panel.hidden = true;
+  closePanel();
   const label = menu.querySelector('[data-copy-label]');
   if (label) flash(label, 'Copy');
 });

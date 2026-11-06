@@ -16,6 +16,35 @@ test('LLM links prompt with the public Markdown URL', async ({ page }) => {
   ).toHaveAttribute('href', `https://claude.ai/new?q=${prompt}`);
 });
 
+test('choosing a Copy menu item closes the menu and resets its state', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  const expectClosed = async () => {
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  };
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Stop the link opening a real tab. The menu's own click handler still runs.
+  await page.getByRole('link', { name: /Open in Claude/ }).evaluate((link) => {
+    link.addEventListener('click', (event) => event.preventDefault());
+    (link as HTMLElement).focus();
+    (link as HTMLElement).click();
+  });
+  await expectClosed();
+
+  await toggle.click();
+  await panel.getByRole('button', { name: /Copy page/ }).click();
+  await expectClosed();
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {
