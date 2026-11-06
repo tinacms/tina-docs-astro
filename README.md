@@ -58,7 +58,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 
 ## Markdown URLs
 
-Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`.
+Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
 
 `Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
 

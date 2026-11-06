@@ -269,6 +269,17 @@ document.addEventListener('click', async (event) => {
   if (toggle && panel) {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    for (const link of panel.querySelectorAll<HTMLAnchorElement>(
+      '[data-llm]'
+    )) {
+      const url = new URL(link.dataset.llmPage ?? '', location.origin);
+      const prompt = `Read from ${url.href} so I can ask questions about it.`;
+      link.href = `${link.dataset.llm}${encodeURIComponent(prompt)}`;
+    }
+    return;
+  }
+  if (target.closest('[data-llm]')) {
+    if (panel) panel.hidden = true;
     return;
   }
   const page = target.closest<HTMLElement>('[data-copy-page]');

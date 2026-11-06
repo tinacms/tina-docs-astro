@@ -1,6 +1,21 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('LLM links prompt with the public Markdown URL', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  await page.locator('[data-copy-toggle]').click();
+  const markdown = new URL('/docs/guides/embeds.md', page.url()).href;
+  const prompt = encodeURIComponent(
+    `Read from ${markdown} so I can ask questions about it.`
+  );
+  await expect(
+    page.getByRole('link', { name: /Open in ChatGPT/ })
+  ).toHaveAttribute('href', `https://chatgpt.com/?hints=search&q=${prompt}`);
+  await expect(
+    page.getByRole('link', { name: /Open in Claude/ })
+  ).toHaveAttribute('href', `https://claude.ai/new?q=${prompt}`);
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {
