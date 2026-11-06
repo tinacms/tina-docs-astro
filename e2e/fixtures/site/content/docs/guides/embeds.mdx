@@ -1,0 +1,114 @@
+---
+title: Embeds
+---
+
+Every embed on one page.
+
+## Accordion
+
+<accordion
+  heading="Click to expand"
+  docText={<>
+    Native `details` element, no JavaScript.
+  </>}
+  fullWidth={true}
+/>
+
+<accordionBlock
+  fullWidth={true}
+  accordionItems={[
+    { heading: "First item", docText: "Body of the first item.\n" },
+    { heading: "Second item", docText: "Body of the second item.\n" }
+  ]}
+/>
+
+## Callout
+
+<Callout
+  body={<>
+    A **warning** callout.
+  </>}
+  variant="warning"
+/>
+
+<Callout
+  body={<>
+    A success callout.
+  </>}
+  variant="success"
+/>
+
+## Card grid
+
+<cardGrid
+  cards={[
+    { title: "One", description: "First card", link: "/docs", linkText: "Open" },
+    { title: "Two", description: "Second card", link: "/docs/guides/search", linkText: "Open" }
+  ]}
+/>
+
+## Code tabs
+
+<codeTabs
+  tabs={[
+    { name: "TypeScript", language: "typescript", content: "const greeting: string = 'hello';" },
+    { name: "Python", language: "python", content: "greeting = 'hello'" }
+  ]}
+  initialSelectedIndex={0}
+/>
+
+## File structure
+
+<fileStructure
+  fileStructure={[
+    { id: "1", name: "src", type: "folder" },
+    { id: "2", name: "pages", type: "folder", parentId: "1" },
+    { id: "3", name: "index.astro", type: "file", parentId: "2" }
+  ]}
+  caption="A small tree"
+/>
+
+## Image
+
+<imageEmbed
+  image={{ src: "/favicon.svg", alt: "A llama" }}
+  caption="A llama"
+/>
+
+## Recipe
+
+<recipe
+  title="Counter"
+  description="Step through the code"
+  code={"const count = 0;\nconst next = count + 1;\nconsole.log(next);"}
+  instruction={[
+    { header: "Declare", itemDescription: "Start at zero", codeLineStart: 1, codeLineEnd: 1 },
+    { header: "Increment", itemDescription: "Add one", codeLineStart: 2, codeLineEnd: 3 }
+  ]}
+/>
+
+## Scroll showcase
+
+<scrollShowcase
+  showcaseItems={[
+    { title: "First", image: "/favicon.svg", content: "First panel text.\n", useAsSubsection: false },
+    { title: "Second", image: "/favicon.svg", content: "Second panel text.\n", useAsSubsection: false }
+  ]}
+/>
+
+## Type definition
+
+<typeDefinition
+  property={[
+    { name: "title", type: "string", required: true, description: "The page title.\n" },
+    { name: "alias", type: "string", description: "Short link under `/docs/r/`.\n" }
+  ]}
+/>
+
+## YouTube
+
+<youtube
+  embedSrc="https://www.youtube.com/embed/CsCQS7HIBv0"
+  caption="TinaCMS basics"
+  minutes="2"
+/>
