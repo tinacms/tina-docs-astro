@@ -1,0 +1,20 @@
+{
+  "redirects": [
+    { "source": "/", "destination": "/docs", "permanent": true },
+    {
+      "source": "/docs/start",
+      "destination": "/docs/getting-started/installation",
+      "permanent": false
+    }
+  ],
+  "title": "Fixture Docs",
+  "description": "Content for the end-to-end tests",
+  "seoDefaultTitle": "Fixture Docs",
+  "publisher": "Fixture",
+  "applicationName": "Fixture Docs",
+  "siteUrl": "http://localhost:4321",
+  "docsHomepage": "/docs",
+  "social": { "github": "https://github.com/tinacms/tinacms" },
+  "selectedTheme": "default",
+  "defaultOGImage": "/favicon.svg"
+}

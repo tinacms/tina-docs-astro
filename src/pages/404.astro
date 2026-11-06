@@ -1,10 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import { getNav, getSettings } from '../lib/data';
+import { getNav, getSettings, navOf } from '../lib/data';
 
 const [{ data }, settings] = await Promise.all([getNav('en'), getSettings()]);
 ---
-<Base title="Page not found" current="" nav={data.navigationBar} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'}>
+<Base title="Page not found" current="" nav={navOf(data)} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'}>
   <div class="mx-8 flex flex-col items-center gap-8 py-16 md:flex-row">
     <div>
       <h1 class="font-heading text-4xl text-brand-primary">Page not found</h1>

@@ -1,6 +1,6 @@
 import type { Collection, Template } from 'tinacms';
 
-const itemTemplate = (docsCollections: string[]): Template => ({
+const itemTemplate = (docsCollection: string): Template => ({
   name: 'item',
   label: 'Item',
   ui: {
@@ -16,7 +16,7 @@ const itemTemplate = (docsCollections: string[]): Template => ({
       name: 'slug',
       label: 'Page',
       type: 'reference',
-      collections: docsCollections,
+      collections: [docsCollection],
     },
   ],
 });
@@ -62,17 +62,24 @@ const buttonFields = (name: string, label: string) => ({
   ],
 });
 
+/**
+ * One navigation collection per locale. The page picker offers only the single
+ * docs collection passed in, so an editor cannot link another locale's page.
+ */
 export const createNavigationCollection = (
-  docsCollections: string[]
+  name: string,
+  label: string,
+  path: string,
+  docsCollection: string
 ): Collection => {
-  const item = itemTemplate(docsCollections);
+  const item = itemTemplate(docsCollection);
   const third = submenuTemplate([item], 3);
   const second = submenuTemplate([third, item], 2);
   const first = submenuTemplate([second, item], 1);
   return {
-    name: 'navigationBar',
-    label: 'Navigation Bar',
-    path: 'content/navigation-bar',
+    name,
+    label,
+    path,
     format: 'json',
     ui: { allowedActions: { create: false, delete: false } },
     fields: [
