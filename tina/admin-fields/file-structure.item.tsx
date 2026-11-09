@@ -142,7 +142,7 @@ function RenameInput({
         if (e.key === 'Enter') finish(true);
         else if (e.key === 'Escape') finish(false);
       }}
-      className='w-full rounded border border-blue-300 px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500'
+      className='w-full min-w-[10rem] rounded border border-blue-300 px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500'
     />
   );
 }
@@ -287,8 +287,10 @@ export function FileTreeItem({
               type='button'
               aria-label={`Rename ${label}`}
               title={label}
-              // At most 16rem, and 30% of the tree box so Delete stays in view
-              style={{ maxWidth: 'min(16rem, 30cqw)' }}
+              // At most 16rem, and no wider than the room left of the row's buttons
+              style={{
+                maxWidth: `clamp(4.5rem, calc(100cqw - ${node.level * INDENT_PX + BASE_PADDING_PX}px - 13rem), 16rem)`,
+              }}
               onClick={() => actions.setEditingIndex(index)}
               className={`min-w-[4.5rem] cursor-pointer truncate rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isFolder ? 'font-medium' : ''}`}
             >

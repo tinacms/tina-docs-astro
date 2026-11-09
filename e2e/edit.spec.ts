@@ -1257,6 +1257,17 @@ test.describe('custom admin fields', () => {
           expect(box?.width ?? 0, `folder-${i} name width`).toBeGreaterThan(40);
         }
         expect(await overflow(p)).toBeLessThanOrEqual(0);
+        // The rename input on the deepest folder stays wide enough to type in
+        await p
+          .getByRole('button', { name: 'Rename folder-9', exact: true })
+          .click();
+        const input = p.getByRole('textbox', { name: 'Rename folder-9' });
+        await expect(input).toBeVisible();
+        expect((await input.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(
+          120
+        );
+        expect(await overflow(p)).toBeLessThanOrEqual(0);
+        await input.press('Escape');
       });
     };
     await deepTree(page, adminFieldsUrl);
