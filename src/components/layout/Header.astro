@@ -3,6 +3,7 @@ import { sanitizeHref, sanitizeImageSrc } from '@tinacms/astro/sanitize';
 import Icon from '../ui/Icon.astro';
 import NavList from './NavList.astro';
 import { type Locale, localeKeys, locales } from '../../lib/locales';
+import type { ApiSchema } from '../../lib/api-schema';
 import { type NavData, activeTab, navPages, navTabs } from '../../lib/nav';
 
 interface Props {
@@ -11,15 +12,23 @@ interface Props {
   nav: NavData | null | undefined;
   current: string;
   siteTitle: string;
+  schemas?: ApiSchema[];
 }
 
-const { locale, alternates, nav, current, siteTitle } = Astro.props;
+const {
+  locale,
+  alternates,
+  nav,
+  current,
+  siteTitle,
+  schemas = [],
+} = Astro.props;
 const switchable = localeKeys.filter(
   (key) => key !== locale && alternates[key]
 );
 const lightLogo = sanitizeImageSrc(nav?.lightModeLogo);
 const darkLogo = sanitizeImageSrc(nav?.darkModeLogo) || lightLogo;
-const tabs = navTabs(nav, locale);
+const tabs = navTabs(nav, locale, schemas);
 const active = activeTab(tabs, current);
 const buttons = [nav?.ctaButtons?.button1, nav?.ctaButtons?.button2].filter(
   (button) => button?.label && button.link

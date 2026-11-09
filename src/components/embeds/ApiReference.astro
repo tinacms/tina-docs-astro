@@ -1,0 +1,37 @@
+---
+import { tinaField } from '@tinacms/astro/tina-field';
+import ApiEndpoint from '../api/ApiEndpoint.astro';
+import { resolveEmbed } from '../../lib/api-embeds';
+import {
+  type ApiSchema,
+  ApiSchemaError,
+  type Endpoint,
+} from '../../lib/api-schema';
+
+/** `schemas` and `preview` are written onto the node by `DocBody`, never typed by an editor. */
+type Props = { schemaFile?: string; schemas?: ApiSchema[]; preview?: boolean };
+
+const props = Astro.props;
+const { schemaFile = '', schemas = [], preview = false } = props;
+
+// Components never throw for reference problems: the page guards do. An error shows inline.
+let endpoints: Endpoint[] = [];
+let problem: string | undefined;
+try {
+  endpoints = resolveEmbed(schemas, schemaFile)?.endpoints ?? [];
+} catch (error) {
+  if (!(error instanceof ApiSchemaError)) throw error;
+  problem = error.message;
+}
+---
+{(schemaFile || preview) && (
+  <div data-tina-field={tinaField(props, 'schemaFile')} class="api-reference">
+    {problem ? (
+      <div role="alert" class="my-4 rounded-lg border border-red-700 bg-neutral-background-secondary p-3 text-sm text-red-800 dark:text-red-200">{problem}</div>
+    ) : !schemaFile ? (
+      <p class="my-4 rounded-lg border border-dashed border-neutral-border p-3 text-sm text-neutral-text-secondary">Choose a schema</p>
+    ) : (
+      endpoints.map((endpoint) => <ApiEndpoint endpoint={endpoint} />)
+    )}
+  </div>
+)}

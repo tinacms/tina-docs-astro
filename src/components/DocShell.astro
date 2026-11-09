@@ -2,6 +2,7 @@
 import Icon from './ui/Icon.astro';
 import Toc from './layout/Toc.astro';
 import Base from '../layouts/Base.astro';
+import type { ApiSchema } from '../lib/api-schema';
 import type { Locale } from '../lib/locales';
 import type { NavData } from '../lib/nav';
 import type { Toc as TocEntries } from '../lib/rich-text';
@@ -21,6 +22,7 @@ interface Props {
   locale: Locale;
   current: string;
   nav: NavData | null | undefined;
+  schemas?: ApiSchema[];
   siteTitle: string;
   ogImage?: string | null;
   siteUrl: string;

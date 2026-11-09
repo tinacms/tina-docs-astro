@@ -1,16 +1,18 @@
 ---
 import NavList from './NavList.astro';
 import { type Locale } from '../../lib/locales';
+import type { ApiSchema } from '../../lib/api-schema';
 import { type NavData, navTree } from '../../lib/nav';
 
 interface Props {
   nav: NavData | null | undefined;
   locale: Locale;
   current: string;
+  schemas?: ApiSchema[];
 }
 
-const { nav, locale, current } = Astro.props;
+const { nav, locale, current, schemas = [] } = Astro.props;
 ---
 <div class="nav-scroll max-h-[calc(100vh-4rem)] overflow-y-auto overflow-x-hidden">
-  <NavList nodes={navTree(nav, locale, current)} current={current} />
+  <NavList nodes={navTree(nav, locale, current, schemas)} current={current} />
 </div>

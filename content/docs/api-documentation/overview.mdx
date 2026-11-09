@@ -1,0 +1,21 @@
+---
+title: API Reference Overview
+---
+
+This section shows the API reference feature with the Swagger Petstore sample.
+
+## How it works
+
+1. Add an OpenAPI document (Swagger 2.0 or OpenAPI 3.x, as JSON) in **API Schema**.
+2. Add an `API Tab` to the navigation. Put a **Group of API References** in it and pick a schema, a tag and the endpoints to list.
+3. Rebuild. Each listed endpoint gets its own page at `/docs/api-documentation/<tag>/<method>-<path>`.
+
+Endpoint pages are made at build time. Nothing writes files when you save, so the same flow works on TinaCloud and locally.
+
+## Add a reference to any page
+
+Use the **API Reference** embed. Pick a schema to show every endpoint, or pick one endpoint to show just that one. See [all routes](/docs/api-documentation/all-routes) for the whole Petstore API on one page.
+
+## Write your own endpoint page
+
+A docs page at the same URL as an endpoint page replaces the generated one. Create `content/docs/api-documentation/pet/post-pet.mdx`, add your own text, and drop in the embed to keep the reference.

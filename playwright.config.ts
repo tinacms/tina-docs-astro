@@ -22,6 +22,8 @@ export default defineConfig({
     {
       name: 'edit',
       testMatch: /edit\.spec\.ts/,
+      // Some tests change fixture files for a moment, so one test runs at a time.
+      fullyParallel: false,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4413' },
     },
   ],

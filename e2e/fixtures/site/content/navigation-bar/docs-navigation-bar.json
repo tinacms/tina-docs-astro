@@ -75,6 +75,34 @@
           ]
         }
       ]
+    },
+    {
+      "_template": "apiTab",
+      "title": "API",
+      "supermenuGroup": [
+        {
+          "title": "Introduction",
+          "items": [
+            {
+              "slug": "content/docs/api-documentation/overview.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/api-documentation/all-routes.mdx",
+              "_template": "item"
+            }
+          ],
+          "_template": "documentSubMenu"
+        },
+        {
+          "apiGroup": "{\"schema\":\"fixture-api.json\",\"tag\":\"items\",\"endpoints\":[{\"id\":\"GET:/items\"},{\"id\":\"POST:/items\"},{\"id\":\"GET:/items/{itemId}\"},{\"id\":\"DELETE:/items/{itemId}\"}]}",
+          "_template": "groupOfApiReferences"
+        },
+        {
+          "apiGroup": "{\"schema\":\"fixture-api.json\",\"tag\":\"\",\"endpoints\":[]}",
+          "_template": "groupOfApiReferences"
+        }
+      ]
     }
   ],
   "ctaButtons": {
