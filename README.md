@@ -67,6 +67,24 @@ Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-
 
 `Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
 
+## Last updated from GitHub
+
+Each docs page can show "Last updated by Jane Doe 3 days ago. See history", taken from the latest commit that touched the page's file. It replaces the "Last Edited" line on that page. The lookup runs at build time (at most two GitHub API calls per page) and ships no client JavaScript.
+
+Set these to turn it on:
+
+- `GITHUB_TOKEN` (required): a fine-grained token with read-only "Contents" access to the repo, or a classic token with `public_repo` (public repo) or `repo`.
+- `GITHUB_OWNER` and `GITHUB_REPO`: the repo. On Vercel they fall back to `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG`. `VERCEL_GIT_COMMIT_SHA`, when set, makes previews show the built commit's history instead of the default branch's.
+
+Set them in your host's settings, or in the shell or `.env` for `astro build`. `astro dev` does not copy `.env` into the process, so export them in the shell there. The Astro project must sit at the repo root.
+
+Notes:
+
+- The relative time ("3 days ago") is as of the last build. The link's tooltip shows the exact dates.
+- With any variable unset, nothing renders and the "Last Edited" line behaves as before.
+- If GitHub fails (bad token, wrong repo, rate limit, outage), the build still passes: one warning prints, no further calls are made, and pages keep the "Last Edited" line.
+- On a private repo, the history link only works for readers with access.
+
 ## Look and feel
 
 The look is ported from `tina-docs` at the baseline commit: the header, sidebar card, table of contents, page typography, embeds and the six themes (`default`, `tina`, `blossom`, `lake`, `pine`, `indigo`, each in light and dark) come from its `src/styles/global.css` and components, rewritten as `.astro` files with no React. Choose the theme in the `Theme` setting. The theme picker at the bottom right shows in `astro dev`, or in a build when `PUBLIC_ENABLE_THEME_SELECTION=true`.

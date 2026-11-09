@@ -5,6 +5,7 @@ import Icon from './ui/Icon.astro';
 import Toc from './layout/Toc.astro';
 import Base from '../layouts/Base.astro';
 import { components } from './embeds';
+import { historyTitle, lastUpdatedOf, relativeTime } from '../lib/github';
 import { docOf, getDoc, getNav, getSettings, navOf } from '../lib/data';
 import { docWrapper } from '../lib/islands';
 import { type Locale, localeKeys } from '../lib/locales';
@@ -27,10 +28,11 @@ interface Props {
 const { locale, relativePath } = Astro.props;
 const slug = slugOf(relativePath);
 
-const [{ data }, { data: navData }, settings] = await Promise.all([
+const [{ data }, { data: navData }, settings, lastUpdated] = await Promise.all([
   getDoc(locale, relativePath),
   getNav(locale),
   getSettings(),
+  lastUpdatedOf(locale, relativePath),
 ]);
 const doc = docOf(data);
 const nav = navOf(navData);
@@ -120,7 +122,19 @@ const lastEdited = doc.last_edited
         <TinaIsland name="doc" wrapper={docWrapper} params={{ locale, path: relativePath }} primary>
           <DocBody doc={data} markdownUrl={markdownUrl} />
         </TinaIsland>
-        {lastEdited && (
+        {lastUpdated ? (
+          <div data-last-updated class="text-sm text-slate-500">
+            Last updated by <strong>{lastUpdated.author}</strong>{' '}
+            <time datetime={lastUpdated.updatedAt}>{relativeTime(lastUpdated.updatedAt)}</time>.{' '}
+            <a
+              href={lastUpdated.historyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={historyTitle(lastUpdated)}
+              class="text-neutral-text underline"
+            >See history</a>
+          </div>
+        ) : lastEdited && (
           <span class="text-md font-body font-light text-slate-500">Last Edited: {lastEdited}</span>
         )}
         <nav class="mt-2 flex w-full justify-between gap-4 rounded-lg py-4" aria-label="Pagination">
