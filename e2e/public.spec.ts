@@ -35,6 +35,32 @@ test('diagrams have an accessible name and description', async ({ page }) => {
   expect(serious.map((v) => v.id)).toEqual([]);
 });
 
+test('identical diagrams keep unique ids after a theme change', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/diagrams');
+  const graphics = page.locator('[data-mermaid-output] svg');
+  const total = await page.locator('[data-mermaid]').count();
+  await expect(graphics).toHaveCount(total);
+  const root = page.locator('html');
+  // Light to dark and back restores the light diagrams from the cache.
+  const nodeFill = () =>
+    graphics
+      .last()
+      .locator('.node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  await root.evaluate((el) => el.classList.add('dark'));
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
+  await root.evaluate((el) => el.classList.remove('dark'));
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
+  await expect(graphics).toHaveCount(total);
+  const ids = await page.locator('[data-mermaid] [id]').evaluateAll((els) =>
+    els.map((el) => el.id)
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
 test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {

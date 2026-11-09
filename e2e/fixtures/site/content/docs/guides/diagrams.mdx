@@ -19,6 +19,20 @@ sequenceDiagram
     API-->>Client: Response
 ```
 
+## Repeated
+
+The same source twice, to check that identical diagrams keep their own ids.
+
+```mermaid
+flowchart TD
+    again(Same) --> again2(Same)
+```
+
+```mermaid
+flowchart TD
+    again(Same) --> again2(Same)
+```
+
 ## After the diagrams
 
 Text below the diagrams.
