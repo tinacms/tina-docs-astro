@@ -22,9 +22,17 @@ const { markdownUrl } = Astro.props;
       <span class="flex h-8 w-8 items-center justify-center rounded-md border border-neutral-border-subtle"><Icon name="copy" class="h-4 w-4 text-neutral-text-secondary" /></span>
       <span class="flex flex-col"><span class="font-medium text-neutral-text">Copy page</span><span class="text-xs font-light text-neutral-text-secondary">Copy page as Markdown for LLMs</span></span>
     </button>
-    <a href={markdownUrl} class="flex items-start gap-3 rounded-b-lg p-2 text-sm hover:bg-neutral-background-secondary">
+    <a href={markdownUrl} class="flex items-start gap-3 p-2 text-sm hover:bg-neutral-background-secondary">
       <span class="flex h-8 w-8 items-center justify-center rounded-md border border-neutral-border-subtle"><Icon name="document" class="h-4 w-4 text-neutral-text-secondary" /></span>
       <span class="flex flex-col"><span class="font-medium text-neutral-text">View as Markdown</span><span class="text-xs font-light text-neutral-text-secondary">View this page as plain text</span></span>
+    </a>
+    <a data-llm="https://chatgpt.com/?hints=search&q=" data-llm-page={markdownUrl} href={markdownUrl} target="_blank" rel="noopener noreferrer" class="flex items-start gap-3 p-2 text-sm hover:bg-neutral-background-secondary">
+      <span class="flex h-8 w-8 items-center justify-center rounded-md border border-neutral-border-subtle"><Icon name="openai" class="h-5 w-5 text-neutral-text-secondary" /></span>
+      <span class="flex flex-col"><span class="font-medium text-neutral-text">Open in ChatGPT</span><span class="text-xs font-light text-neutral-text-secondary">Ask questions about this page</span></span>
+    </a>
+    <a data-llm="https://claude.ai/new?q=" data-llm-page={markdownUrl} href={markdownUrl} target="_blank" rel="noopener noreferrer" class="flex items-start gap-3 rounded-b-lg p-2 text-sm hover:bg-neutral-background-secondary">
+      <span class="flex h-8 w-8 items-center justify-center rounded-md border border-neutral-border-subtle"><Icon name="claude" class="h-5 w-5 text-neutral-text-secondary" /></span>
+      <span class="flex flex-col"><span class="font-medium text-neutral-text">Open in Claude</span><span class="text-xs font-light text-neutral-text-secondary">Ask questions about this page</span></span>
     </a>
   </div>
 </div>

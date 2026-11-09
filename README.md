@@ -17,7 +17,7 @@ pnpm build:local  # tinacms build --local, astro build, Pagefind index
 pnpm preview      # serves dist with the Node adapter
 ```
 
-Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-lock.yaml`, `tsconfig.json` and `biome.json`, and pins published Tina packages. With TinaCloud, set `TINA_CLIENT_ID` and `TINA_TOKEN`, and use `pnpm build`.
+Needs Node 22.23.4 or newer on 22, or Node 24. Astro sets the minimum and the Tina CLI supports only those two majors. The template is self-contained: it has its own `pnpm-lock.yaml`, `tsconfig.json` and `biome.json`, and pins published Tina packages. With TinaCloud, set `TINA_CLIENT_ID` and `TINA_TOKEN`, and use `pnpm build`.
 
 ## How it works
 
@@ -46,7 +46,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 
 ## Deploying
 
-- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and keep the Node version at 22 or newer.
+- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and use Node 22 or 24.
 - **Node host**: without `VERCEL`, the build uses `@astrojs/node` and writes `dist/client` and `dist/server`. Run `node dist/server/entry.mjs`.
 - **Other static hosts**: serve `dist/client`.
 
@@ -63,7 +63,7 @@ A code block with the language `mermaid` renders as a diagram in the browser, us
 
 ## Markdown URLs
 
-Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`.
+Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
 
 `Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
 

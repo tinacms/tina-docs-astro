@@ -227,6 +227,63 @@ const flash = (label: Element, text: string) => {
   }, 1500);
 };
 
+/** Hides the Copy menu panel, resets the toggle's aria-expanded, and returns focus to the toggle if it was inside the panel. */
+const closeCopyPanel = (menu: HTMLElement) => {
+  const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
+  const toggle = menu.querySelector<HTMLElement>('[data-copy-toggle]');
+  if (!panel) return;
+  const hadFocus = panel.contains(document.activeElement);
+  panel.hidden = true;
+  toggle?.setAttribute('aria-expanded', 'false');
+  if (hadFocus) toggle?.focus();
+};
+
+/** The LLM prompt needs an absolute .md URL, so the hrefs are built from the current origin each time the menu opens (a build-time localhost siteUrl can't leak). */
+const setLlmLinks = (panel: HTMLElement) => {
+  for (const link of panel.querySelectorAll<HTMLAnchorElement>('[data-llm]')) {
+    const url = new URL(link.dataset.llmPage ?? '', location.origin);
+    const prompt = `Read from ${url.href} so I can ask questions about it.`;
+    link.href = `${link.dataset.llm}${encodeURIComponent(prompt)}`;
+  }
+};
+
+/** Click handling for the Copy menu: toggle, close after choosing a link, or copy the page as Markdown. */
+const handleCopyMenuClick = async (
+  event: MouseEvent,
+  target: HTMLElement,
+  menu: HTMLElement
+) => {
+  const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
+  const toggle = target.closest<HTMLElement>('[data-copy-toggle]');
+  if (toggle && panel) {
+    if (panel.hidden) {
+      setLlmLinks(panel);
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+    } else {
+      closeCopyPanel(menu);
+    }
+    return;
+  }
+  if (panel?.contains(target) && target.closest('a')) {
+    // Modifier-clicks open a new tab; keep the menu so the next link can be opened too.
+    if (!(event.metaKey || event.ctrlKey || event.shiftKey))
+      closeCopyPanel(menu);
+    return;
+  }
+  const page = target.closest<HTMLElement>('[data-copy-page]');
+  if (!page) return;
+  try {
+    const response = await fetch(page.dataset.copyPage ?? '');
+    if (!response.ok) return;
+    await navigator.clipboard.writeText(await response.text());
+    const label = menu.querySelector('[data-copy-label]');
+    if (label) flash(label, 'Copy');
+  } finally {
+    closeCopyPanel(menu);
+  }
+};
+
 document.addEventListener('click', async (event) => {
   const target = event.target as HTMLElement;
 
@@ -263,21 +320,7 @@ document.addEventListener('click', async (event) => {
   }
 
   const menu = target.closest<HTMLElement>('[data-copy-menu]');
-  if (!menu) return;
-  const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
-  const toggle = target.closest<HTMLElement>('[data-copy-toggle]');
-  if (toggle && panel) {
-    panel.hidden = !panel.hidden;
-    toggle.setAttribute('aria-expanded', String(!panel.hidden));
-    return;
-  }
-  const page = target.closest<HTMLElement>('[data-copy-page]');
-  if (!page) return;
-  const response = await fetch(page.dataset.copyPage ?? '');
-  await navigator.clipboard.writeText(await response.text());
-  if (panel) panel.hidden = true;
-  const label = menu.querySelector('[data-copy-label]');
-  if (label) flash(label, 'Copy');
+  if (menu) return handleCopyMenuClick(event, target, menu);
 });
 
 document.addEventListener('keydown', (event) => {
