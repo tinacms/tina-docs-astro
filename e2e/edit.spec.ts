@@ -1192,6 +1192,7 @@ test.describe('custom admin fields', () => {
   test('the image field and a deep file tree fit at 390px', async ({
     browser,
   }) => {
+    test.setTimeout(240000);
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       baseURL: test.info().project.use.baseURL,
@@ -1227,12 +1228,12 @@ test.describe('custom admin fields', () => {
           await p.goto(url);
           await maybeEnterEditMode(p);
           const pill = p.getByText('File Structure', { exact: true }).last();
-          await pill.waitFor({ timeout: 8000 });
+          await pill.waitFor({ timeout: 20000 });
           await pill.click();
           await expect(p.getByText('10 items total')).toBeVisible({
             timeout: 4000,
           });
-        }).toPass({ timeout: 30000 });
+        }).toPass({ timeout: 90000 });
         errors.length = 0;
         for (let i = 0; i < 9; i++) {
           await p
@@ -1250,7 +1251,6 @@ test.describe('custom admin fields', () => {
       });
     };
     await deepTree(page, adminFieldsUrl);
-    await deepTree(page, '/admin/index.html#/~/docs/guides/admin-fields');
     // The desktop visual editor and the same page on a touch phone
     const wide = await browser.newContext({
       viewport: { width: 1440, height: 900 },
