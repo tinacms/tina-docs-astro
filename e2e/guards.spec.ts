@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { parseMDX } from '@tinacms/mdx';
 import { embedTemplates } from '../tina/templates/embeds';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { lazyField } from '../tina/admin-fields/lazy-field';
 import { parseSwaggerJson } from '../tina/admin-fields/swagger-parser';
 import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
@@ -494,4 +497,13 @@ test.describe('OpenAPI JSON parser', () => {
     expect(result.endpoints).toEqual([]);
     expect(result.error).toBeTruthy();
   });
+});
+
+test('a lazy field shows its label and a loading line until the module loads', () => {
+  const Field = lazyField(() => new Promise(() => {}));
+  const html = renderToString(
+    createElement(Field, { field: { label: 'Code' } } as never)
+  );
+  expect(html).toContain('Code');
+  expect(html).toContain('Loading…');
 });

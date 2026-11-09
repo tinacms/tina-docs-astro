@@ -1103,6 +1103,52 @@ test.describe('custom admin fields', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an emptied code field stores an empty string, not U+FFFD', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !monacoCdn.test(m.location().url))
+        errors.push(m.text());
+    });
+    await page.route(monacoCdn, (route) => route.abort());
+    await restoring(adminFieldsDoc, async () => {
+      await openEmbed(page, 'Code Accordion (Recipe)');
+      await page.getByRole('textbox', { name: 'Code' }).fill('');
+      const file = await save(page, adminFieldsDoc);
+      const recipe = /<recipe[\s\S]*?\n\/>/.exec(file)?.[0] ?? '';
+      expect(recipe).not.toContain('const');
+      expect(recipe).not.toContain('\uFFFD');
+      // Empty is stored as an empty string
+      expect(recipe).toMatch(/code=\{?""\}?/);
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test('a folder cannot be dropped onto its own descendant', async ({
+    page,
+  }) => {
+    const errors = failOnErrors(page);
+    await restoring(adminFieldsDoc, async () => {
+      await openEmbed(page, 'File Structure');
+      await page.getByRole('button', { name: 'Add folder to src' }).click();
+      const rename = page.getByRole('textbox', { name: /rename/i });
+      await rename.fill('inner');
+      await rename.press('Enter');
+      await expect(page.getByText('inner', { exact: true })).toBeVisible();
+      await page
+        .getByText('src', { exact: true })
+        .dragTo(page.getByText('inner', { exact: true }));
+      const file = await save(page, adminFieldsDoc);
+      const srcId = /id: "([^"]+)",\s*name: "src"/.exec(file)?.[1];
+      expect(file).toMatch(/name: "src",\s*type: "folder",\s*parentId: null/);
+      expect(file).toMatch(
+        new RegExp(`name: "inner",\\s*type: "folder",\\s*parentId: "${srcId}"`)
+      );
+    });
+    expect(errors).toEqual([]);
+  });
+
   test('the image field and a deep file tree fit at 390px', async ({
     browser,
   }) => {
