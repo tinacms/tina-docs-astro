@@ -96,7 +96,7 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 
 | Item | Status | Reason |
 | --- | --- | --- |
-| `docs` collection | Kept | Same fields, `body` templates as below |
+| `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
 | `auto_generated` field on `docs` | Not ported | Marks API-generated pages, which need the API-schema collection; nothing here reads it |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
 | `settings` collection | Kept, trimmed | Theme gallery, `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
