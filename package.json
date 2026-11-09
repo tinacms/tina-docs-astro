@@ -9,7 +9,7 @@
     "dev:astro": "astro dev",
     "build": "tinacms build && astro build && node scripts/pagefind.mjs",
     "build:local": "tinacms build --local --skip-cloud-checks -c \"astro build && node scripts/pagefind.mjs\"",
-    "build:e2e": "E2E_CONTENT_ROOT=e2e/fixtures/site pnpm build:local",
+    "build:e2e": "GITHUB_TOKEN= E2E_CONTENT_ROOT=e2e/fixtures/site pnpm build:local",
     "preview": "node dist/server/entry.mjs",
     "codegen": "tinacms build --local --skip-cloud-checks --skip-indexing",
     "check": "pnpm codegen && astro check",

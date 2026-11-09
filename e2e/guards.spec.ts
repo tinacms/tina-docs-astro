@@ -7,6 +7,11 @@ import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
 import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
+import {
+  createLastUpdated,
+  historyTitle,
+  relativeTime,
+} from '../src/lib/github';
 
 const components = { Callout: () => null };
 const embed = (name: string) => ({
@@ -227,5 +232,222 @@ test.describe('tables in Markdown output', () => {
     for (const title of ['One', 'Two', 'Three']) {
       expect(out).toContain(`### ${title}\n\n| A |\n| --- |\n| 1 |`);
     }
+  });
+});
+
+const TOKEN = 'ghp_secret_token_value';
+const base = { GITHUB_TOKEN: TOKEN, GITHUB_OWNER: 'o', GITHUB_REPO: 'r' };
+const api = 'https://api.github.com/repos/o/r/commits';
+
+const commit = (name: string, date: string) => ({
+  commit: { author: { name, date } },
+  author: { login: 'wrong-login' },
+});
+const json = (body: unknown, init: ResponseInit = {}) =>
+  new Response(JSON.stringify(body), init);
+
+/** Fake fetch answering from `reply`, recording each call. */
+function setup(
+  env: Record<string, string>,
+  reply: (url: string) => Response | Promise<Response> = () => json([])
+) {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const warnings: string[] = [];
+  const lastUpdatedOf = createLastUpdated({
+    env,
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return reply(String(url));
+    },
+    warn: (message) => warnings.push(message),
+  });
+  return { lastUpdatedOf, calls, warnings };
+}
+
+const twoCommits = (url: string) =>
+  url.includes('page=2')
+    ? json([commit('Old', '2025-03-04T10:00:00Z')])
+    : json([commit('New', '2026-09-06T10:00:00Z')], {
+        headers: { link: `<${api}?path=x&per_page=1&page=2>; rel="last"` },
+      });
+
+test.describe('last updated from GitHub', () => {
+  test('reads author and dates from the commit object, with a history link', async () => {
+    const { lastUpdatedOf, calls } = setup(base, twoCommits);
+    expect(await lastUpdatedOf('en', 'guides/a.mdx')).toEqual({
+      author: 'New',
+      updatedAt: '2026-09-06T10:00:00Z',
+      createdAt: '2025-03-04T10:00:00Z',
+      historyUrl:
+        'https://github.com/o/r/commits/HEAD/content/docs/guides/a.mdx',
+    });
+    expect(calls).toHaveLength(2);
+    const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(calls[0].url).toContain('path=content%2Fdocs%2Fguides%2Fa.mdx');
+    expect(calls[0].url).toContain('per_page=1');
+    expect(calls.every((call) => call.init?.signal)).toBe(true);
+  });
+
+  test('a one-commit file needs one call', async () => {
+    const { lastUpdatedOf, calls } = setup(base, () =>
+      json([commit('Solo', '2026-01-02T00:00:00Z')])
+    );
+    const result = await lastUpdatedOf('en', 'a.mdx');
+    expect(result?.createdAt).toBe(result?.updatedAt);
+    expect(calls).toHaveLength(1);
+  });
+
+  test('Vercel variables are the fallback and the SHA pins the ref', async () => {
+    const { lastUpdatedOf, calls } = setup(
+      {
+        GITHUB_TOKEN: TOKEN,
+        GITHUB_OWNER: '  ',
+        VERCEL_GIT_REPO_OWNER: 'vo',
+        VERCEL_GIT_REPO_SLUG: 'vr',
+        VERCEL_GIT_COMMIT_SHA: 'abc123',
+      },
+      () => json([commit('A', '2026-01-02T00:00:00Z')])
+    );
+    const result = await lastUpdatedOf('en', 'a.mdx');
+    expect(calls[0].url).toContain('/repos/vo/vr/commits');
+    expect(calls[0].url).toContain('sha=abc123');
+    expect(result?.historyUrl).toContain('/vo/vr/commits/abc123/');
+  });
+
+  test('a zh page uses the zh content folder', async () => {
+    const { lastUpdatedOf, calls } = setup(base, twoCommits);
+    const result = await lastUpdatedOf('zh', 'index.mdx');
+    expect(calls[0].url).toContain('path=content%2Fdocs-zh%2Findex.mdx');
+    expect(result?.historyUrl).toBe(
+      'https://github.com/o/r/commits/HEAD/content/docs-zh/index.mdx'
+    );
+  });
+
+  test('spaces and non-ASCII characters are percent-encoded', async () => {
+    const { lastUpdatedOf, calls } = setup(base, () =>
+      json([commit('A', '2026-01-02T00:00:00Z')])
+    );
+    const result = await lastUpdatedOf('en', 'my page/日本.mdx');
+    expect(calls[0].url).toContain(
+      'path=content%2Fdocs%2Fmy%20page%2F%E6%97%A5%E6%9C%AC.mdx'
+    );
+    expect(result?.historyUrl).toContain(
+      '/content/docs/my%20page/%E6%97%A5%E6%9C%AC.mdx'
+    );
+  });
+
+  for (const missing of ['GITHUB_TOKEN', 'GITHUB_OWNER', 'GITHUB_REPO']) {
+    test(`without ${missing} nothing is fetched or warned`, async () => {
+      const { lastUpdatedOf, calls, warnings } = setup({
+        ...base,
+        [missing]: ' ',
+      });
+      expect(await lastUpdatedOf('en', 'a.mdx')).toBeUndefined();
+      expect(calls).toHaveLength(0);
+      expect(warnings).toHaveLength(0);
+    });
+  }
+
+  const failures: [string, (url: string) => Response | Promise<Response>][] = [
+    ['401', () => json({}, { status: 401 })],
+    ['404', () => json({}, { status: 404 })],
+    ['500', () => json({}, { status: 500 })],
+    [
+      'network error',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+    [
+      'timeout',
+      () => {
+        throw new DOMException('timed out', 'TimeoutError');
+      },
+    ],
+    [
+      'abort',
+      () => {
+        throw new DOMException('aborted', 'AbortError');
+      },
+    ],
+    ['invalid JSON', () => new Response('<html>')],
+    ['commit without author', () => json([{ commit: {} }])],
+  ];
+  for (const [name, reply] of failures) {
+    test(`${name}: resolves undefined, warns once, then stops calling`, async () => {
+      const { lastUpdatedOf, calls, warnings } = setup(base, reply);
+      expect(await lastUpdatedOf('en', 'a.mdx')).toBeUndefined();
+      expect(await lastUpdatedOf('en', 'b.mdx')).toBeUndefined();
+      expect(calls).toHaveLength(1);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('o/r');
+      expect(warnings[0]).not.toContain(TOKEN);
+    });
+  }
+
+  test('an empty commit list is not a failure', async () => {
+    const { lastUpdatedOf, calls, warnings } = setup(base);
+    expect(await lastUpdatedOf('en', 'a.mdx')).toBeUndefined();
+    expect(await lastUpdatedOf('en', 'b.mdx')).toBeUndefined();
+    expect(calls).toHaveLength(2);
+    expect(warnings).toHaveLength(0);
+  });
+
+  test('a failing second call keeps the result without createdAt, silently', async () => {
+    const { lastUpdatedOf, warnings } = setup(base, (url) =>
+      url.includes('page=2') ? json({}, { status: 500 }) : twoCommits(url)
+    );
+    const result = await lastUpdatedOf('en', 'a.mdx');
+    expect(result?.author).toBe('New');
+    expect(result?.createdAt).toBeUndefined();
+    expect(warnings).toHaveLength(0);
+  });
+
+  test('a rel="last" link to another origin is not fetched', async () => {
+    const { lastUpdatedOf, calls } = setup(base, () =>
+      json([commit('New', '2026-09-06T10:00:00Z')], {
+        headers: { link: '<https://evil.example/x?page=2>; rel="last"' },
+      })
+    );
+    const result = await lastUpdatedOf('en', 'a.mdx');
+    expect(calls).toHaveLength(1);
+    expect(result?.createdAt).toBeUndefined();
+  });
+
+  test('the same path is fetched once, and the token never reaches the result', async () => {
+    const { lastUpdatedOf, calls } = setup(base, twoCommits);
+    const [a, b] = await Promise.all([
+      lastUpdatedOf('en', 'a.mdx'),
+      lastUpdatedOf('en', 'a.mdx'),
+    ]);
+    expect(a).toBe(b);
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(a)).not.toContain(TOKEN);
+  });
+
+  test('relativeTime picks the largest whole unit', () => {
+    const now = new Date('2026-09-06T00:00:00Z');
+    const ago = (ms: number) => relativeTime(new Date(now.getTime() - ms), now);
+    const day = 86_400_000;
+    expect(ago(30_000)).toBe('just now');
+    expect(ago(-day)).toBe('just now');
+    expect(ago(5 * 60_000)).toBe('5 minutes ago');
+    expect(ago(3 * 3_600_000)).toBe('3 hours ago');
+    expect(ago(day)).toBe('1 day ago');
+    expect(ago(45 * day)).toBe('1 month ago');
+    expect(ago(400 * day)).toBe('1 year ago');
+  });
+
+  test('historyTitle shows UTC dates with a three-letter September', () => {
+    expect(
+      historyTitle({
+        createdAt: '2025-03-04T23:59:59Z',
+        updatedAt: '2026-09-06T00:00:00Z',
+      })
+    ).toBe('Created 4 Mar 2025\nLast updated 6 Sep 2026');
+    expect(historyTitle({ updatedAt: '2026-09-06T00:00:00Z' })).toBe(
+      'Last updated 6 Sep 2026'
+    );
   });
 });
