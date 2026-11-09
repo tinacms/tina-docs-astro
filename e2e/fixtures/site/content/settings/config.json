@@ -14,7 +14,7 @@
   "applicationName": "Fixture Docs",
   "siteUrl": "http://localhost:4321",
   "docsHomepage": "/docs",
-  "social": { "github": "https://github.com/tinacms/tinacms" },
+  "social": { "twitterHandle": "fixturedocs", "github": "https://github.com/tinacms/tinacms" },
   "selectedTheme": "default",
   "defaultOGImage": "/favicon.svg"
 }

@@ -22,6 +22,10 @@ interface Props {
   canonical?: string;
   ogImage?: string | null;
   siteUrl?: string;
+  /** Bare page title for og:title and twitter:title. Defaults to `title`. */
+  socialTitle?: string;
+  /** Twitter handle including the leading `@`. */
+  twitterSite?: string;
 }
 
 const {
@@ -37,9 +41,14 @@ const {
   canonical,
   ogImage,
   siteUrl = '',
+  socialTitle = title,
+  twitterSite,
 } = Astro.props;
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
+// og:url and og:type describe a page, so they need an absolute canonical URL.
+const pageUrl =
+  canonical && /^https?:\/\//.test(canonical) ? canonical : undefined;
 ---
 <!doctype html>
 <html lang={locale} class={`theme-${theme}`}>
@@ -50,8 +59,16 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    <meta property="og:title" content={socialTitle} />
+    {description && <meta property="og:description" content={description} />}
+    {pageUrl && <meta property="og:url" content={pageUrl} />}
+    {canonical && <meta property="og:type" content="article" />}
+    {siteTitle && <meta property="og:site_name" content={siteTitle} />}
     {ogUrl && <meta property="og:image" content={ogUrl} />}
-    {ogUrl && <meta name="twitter:card" content="summary_large_image" />}
+    <meta name="twitter:card" content={ogUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={socialTitle} />
+    {description && <meta name="twitter:description" content={description} />}
+    {twitterSite && <meta name="twitter:site" content={twitterSite} />}
     {canonical && <link rel="canonical" href={canonical} />}
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
     {localeKeys.filter((key) => alternates[key]).map((key) => (

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 test('mermaid code blocks render as diagrams in light and dark', async ({
   page,
@@ -461,4 +461,116 @@ test('the 404 page keeps the English sidebar', async ({ page }) => {
   const sidebar = page.locator('aside');
   await expect(sidebar.locator('a').first()).toBeVisible();
   await expect(sidebar).not.toContainText('简介');
+});
+
+const metaValues = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .evaluateAll((els) => els.map((el) => el.getAttribute('content') ?? ''));
+
+test('seo.description wins and is escaped in all three description tags', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/deploying');
+  const expected = 'Deploy a "static" site or a <Node> host.';
+  for (const selector of [
+    'meta[name="description"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+  ]) {
+    expect(await metaValues(page, selector)).toEqual([expected]);
+  }
+  const source = await (
+    await page.request.get('/docs/guides/deploying')
+  ).text();
+  expect(source).toContain('Deploy a &quot;static&quot; site');
+});
+
+test('a page without seo.description gets a plain-text excerpt', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/search');
+  const prefix =
+    'Search uses Pagefind, built after astro build. Try the phrase quokka harbour lantern to find this page.';
+  for (const selector of [
+    'meta[name="description"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+  ]) {
+    const [value] = await metaValues(page, selector);
+    expect(Array.from(value).length).toBeLessThanOrEqual(140);
+    expect(value.startsWith(prefix)).toBe(true);
+    expect(value).not.toMatch(/[*`#<]/);
+  }
+});
+
+test('an embed-only page falls back to the site description', async ({
+  page,
+}) => {
+  await page.goto('/docs/zh/guides/embeds');
+  expect(await metaValues(page, 'meta[name="description"]')).toEqual([
+    'Content for the end-to-end tests',
+  ]);
+  expect(await metaValues(page, 'meta[property="og:description"]')).toEqual([
+    'Content for the end-to-end tests',
+  ]);
+});
+
+test('a long Chinese excerpt is cut at punctuation within 140 characters', async ({
+  page,
+}) => {
+  await page.goto('/docs/zh');
+  const [description] = await metaValues(page, 'meta[name="description"]');
+  const chars = Array.from(description);
+  expect(chars.length).toBeLessThanOrEqual(140);
+  expect(description.endsWith('…')).toBe(true);
+  expect(description).toContain('纯文本构建');
+  expect(chars.at(-2)).toMatch(/[。，；！？、]/);
+});
+
+test('docs pages emit the Open Graph and Twitter tag set', async ({ page }) => {
+  await page.goto('/docs/guides/search');
+  const one = async (selector: string) => {
+    const values = await metaValues(page, selector);
+    expect(values).toHaveLength(1);
+    return values[0];
+  };
+  expect(await one('meta[property="og:title"]')).toBe('Search');
+  expect(await one('meta[name="twitter:title"]')).toBe('Search');
+  expect(await one('meta[property="og:type"]')).toBe('article');
+  expect(await one('meta[property="og:site_name"]')).toBe('Fixture Docs');
+  expect(await one('meta[name="twitter:card"]')).toBe('summary_large_image');
+  expect(await one('meta[name="twitter:site"]')).toBe('@fixturedocs');
+  expect(await metaValues(page, 'meta[name="twitter:image"]')).toHaveLength(0);
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute('href');
+  expect(await one('meta[property="og:url"]')).toBe(canonical);
+});
+
+test('the 404 page emits no page-level social tags and a summary card', async ({
+  page,
+}) => {
+  await page.goto('/this-page-does-not-exist');
+  expect(await metaValues(page, 'meta[property="og:title"]')).toEqual([
+    'Page not found',
+  ]);
+  expect(await metaValues(page, 'meta[name="twitter:title"]')).toEqual([
+    'Page not found',
+  ]);
+  expect(await metaValues(page, 'meta[property="og:site_name"]')).toEqual([
+    'Fixture Docs',
+  ]);
+  expect(await metaValues(page, 'meta[name="twitter:card"]')).toEqual([
+    'summary',
+  ]);
+  for (const selector of [
+    'meta[property="og:url"]',
+    'meta[property="og:type"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+    'meta[name="description"]',
+  ]) {
+    expect(await metaValues(page, selector)).toHaveLength(0);
+  }
 });

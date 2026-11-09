@@ -85,3 +85,42 @@ export function prepareBody(
 
   return { body: walk(rootChildren(content)) as TinaRichTextNode[], toc };
 }
+
+const EXCERPT_LIMIT = 140;
+const BREAK_PUNCTUATION = new Set(['。', '，', '；', '！', '？', '、']);
+
+/** Text of an inline run: link text is kept, URLs and inline embeds add nothing. */
+const inlineText = (node: AnyNode): string =>
+  node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement'
+    ? ''
+    : (node.text ?? (node.children ?? []).map(inlineText).join(''));
+
+/**
+ * A plain-text summary of the first top-level paragraphs, at most 140 code
+ * points including a trailing `…`. Headings, lists, code, tables, quotes and
+ * embeds are skipped. Returns `undefined` when the body has no paragraph text.
+ */
+export function excerptOf(content: unknown): string | undefined {
+  let text = '';
+  for (const node of rootChildren(content)) {
+    if (node.type !== 'p') continue;
+    const paragraph = inlineText(node).replace(/\s+/g, ' ').trim();
+    if (!paragraph) continue;
+    text = text ? `${text} ${paragraph}` : paragraph;
+    if (Array.from(text).length > EXCERPT_LIMIT) break;
+  }
+  if (!text) return undefined;
+
+  const chars = Array.from(text);
+  if (chars.length <= EXCERPT_LIMIT) return text;
+
+  // Leave one slot for the ellipsis, then back up to the last natural break.
+  for (let i = EXCERPT_LIMIT - 1; i > 0; i--) {
+    const char = chars[i];
+    if (/\s/.test(char)) return `${chars.slice(0, i).join('')}…`;
+    if (i < EXCERPT_LIMIT - 1 && BREAK_PUNCTUATION.has(char)) {
+      return `${chars.slice(0, i + 1).join('')}…`;
+    }
+  }
+  return `${chars.slice(0, EXCERPT_LIMIT - 1).join('')}…`;
+}

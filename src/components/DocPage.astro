@@ -15,7 +15,7 @@ import {
   navTree,
   trailOf,
 } from '../lib/nav';
-import { prepareBody } from '../lib/rich-text';
+import { excerptOf, prepareBody } from '../lib/rich-text';
 import { docUrl, markdownUrlOf, slugOf } from '../lib/routes';
 import { docPathsByLocale, knownUrls } from '../lib/site';
 
@@ -70,6 +70,14 @@ const site = settings.data.settings.siteUrl?.replace(/\/$/, '') ?? '';
 const title =
   doc.seo?.title ||
   `${doc.title} | ${settings.data.settings.seoDefaultTitle ?? ''}`;
+const description =
+  doc.seo?.description?.trim() ||
+  excerptOf(doc.body) ||
+  settings.data.settings.description ||
+  undefined;
+const handle = settings.data.settings.social?.twitterHandle?.trim();
+const twitterSite =
+  handle && !handle.includes('/') ? `@${handle.replace(/^@/, '')}` : undefined;
 const markdownUrl = markdownUrlOf(locale, relativePath);
 const lastEdited = doc.last_edited
   ? new Date(doc.last_edited).toLocaleDateString('en-US', {
@@ -82,7 +90,9 @@ const lastEdited = doc.last_edited
 ---
 <Base
   title={title}
-  description={doc.seo?.description ?? settings.data.settings.description ?? undefined}
+  socialTitle={doc.seo?.title || doc.title}
+  description={description}
+  twitterSite={twitterSite}
   locale={locale}
   current={current}
   nav={nav}
