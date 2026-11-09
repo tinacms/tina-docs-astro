@@ -574,3 +574,11 @@ test('the 404 page emits no page-level social tags and a summary card', async ({
     expect(await metaValues(page, selector)).toHaveLength(0);
   }
 });
+
+test('without GitHub variables a docs page has no last-updated line', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('[data-last-updated]')).toHaveCount(0);
+});

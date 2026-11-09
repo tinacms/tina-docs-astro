@@ -36,7 +36,7 @@ export default defineConfig({
     wants('edit') && {
       name: 'edit',
       command:
-        'E2E_CONTENT_ROOT=e2e/fixtures/site tinacms dev --datalayer-port 9412 --port 4412 -c "astro dev --port 4413"',
+        'GITHUB_TOKEN= E2E_CONTENT_ROOT=e2e/fixtures/site tinacms dev --datalayer-port 9412 --port 4412 -c "astro dev --port 4413"',
       url: 'http://localhost:4413/docs',
       reuseExistingServer: !process.env.CI,
       timeout: 180000,

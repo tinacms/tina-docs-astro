@@ -69,6 +69,24 @@ On Vercel, a docs URL requested with `Accept: text/markdown` returns the page's 
 
 The Node adapter and other static hosts serve HTML only for those requests and keep the `.md` URLs.
 
+## Last updated from GitHub
+
+Each docs page can show "Last updated by Jane Doe 3 days ago. See history", taken from the latest commit that touched the page's file. It replaces the "Last Edited" line on that page. The lookup runs at build time (at most two GitHub API calls per page) and ships no client JavaScript.
+
+Set these to turn it on:
+
+- `GITHUB_TOKEN` (required): a fine-grained token with read-only "Contents" access to the repo, or a classic token with `public_repo` (public repo) or `repo`.
+- `GITHUB_OWNER` and `GITHUB_REPO`: the repo. On Vercel they fall back to `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG`. `VERCEL_GIT_COMMIT_SHA`, when set, makes previews show the built commit's history instead of the default branch's.
+
+Set them in your host's settings, or in the shell or `.env` for `astro build`. `astro dev` does not copy `.env` into the process, so export them in the shell there. The Astro project must sit at the repo root.
+
+Notes:
+
+- The relative time ("3 days ago") is as of the last build. The link's tooltip shows the exact dates.
+- With any variable unset, nothing renders and the "Last Edited" line behaves as before.
+- If GitHub fails (bad token, wrong repo, rate limit, outage), the build still passes: one warning prints, no further calls are made, and pages keep the "Last Edited" line.
+- On a private repo, the history link only works for readers with access.
+
 ## Look and feel
 
 The look is ported from `tina-docs` at the baseline commit: the header, sidebar card, table of contents, page typography, embeds and the six themes (`default`, `tina`, `blossom`, `lake`, `pine`, `indigo`, each in light and dark) come from its `src/styles/global.css` and components, rewritten as `.astro` files with no React. Choose the theme in the `Theme` setting. The theme picker at the bottom right shows in `astro dev`, or in a build when `PUBLIC_ENABLE_THEME_SELECTION=true`.
@@ -98,9 +116,10 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 
 | Item | Status | Reason |
 | --- | --- | --- |
-| `docs` collection | Kept | Same fields, `body` templates as below |
+| `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
+| `auto_generated` field on `docs` | Not ported | Marks API-generated pages, which need the API-schema collection; nothing here reads it |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
-| `settings` collection | Kept, trimmed | Theme gallery, roadmap and licence URLs dropped; redirects kept |
+| `settings` collection | Kept, trimmed | Theme gallery, `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
 | `seo-information` field | Kept | Plain string fields; character-count input dropped |
 | `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
