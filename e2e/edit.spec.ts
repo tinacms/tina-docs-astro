@@ -244,12 +244,24 @@ const restoring = async (file: string, body: () => Promise<void>) => {
   }
 };
 
-const save = async (page: Page, file: string) => {
+/**
+ * Clicks Save and returns the file once Tina has written it. Tina rewrites the
+ * file in place, so a read can catch it empty; wait for real content, and for
+ * `until` when the caller knows what the save must contain.
+ */
+const save = async (page: Page, file: string, until?: string) => {
   const before = fs.readFileSync(file, 'utf8');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect
-    .poll(() => fs.readFileSync(file, 'utf8'), { timeout: 15000 })
-    .not.toBe(before);
+    .poll(
+      () => {
+        const now = fs.readFileSync(file, 'utf8');
+        if (!now || now === before) return false;
+        return until ? now.includes(until) : true;
+      },
+      { timeout: 15000 }
+    )
+    .toBe(true);
   return fs.readFileSync(file, 'utf8');
 };
 
@@ -639,7 +651,8 @@ test.describe('custom admin fields', () => {
         await editor.click();
         await page.keyboard.press('Control+End');
         await page.keyboard.type('\nconst d = 4;');
-        const file = await save(page, adminFieldsDoc);
+        await expect(editor).toContainText('const d = 4;');
+        const file = await save(page, adminFieldsDoc, stored('const d = 4;'));
         expect(file).toContain(stored('const d = 4;'));
         expect(loaders).toHaveLength(1);
 
@@ -718,7 +731,7 @@ test.describe('custom admin fields', () => {
         await expect(code).toHaveAttribute('autocapitalize', 'off');
         await expect(code).toHaveAttribute('spellcheck', 'false');
         await code.fill(spaced);
-        const file = await save(page, adminFieldsDoc);
+        const file = await save(page, adminFieldsDoc, stored(spaced));
         expect(file).toContain(stored(spaced));
         expect(requests).toEqual([]);
       });
