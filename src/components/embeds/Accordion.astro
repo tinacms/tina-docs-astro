@@ -9,7 +9,7 @@ import { components } from './index';
 type Props = {
   heading?: string;
   docText?: TinaRichTextContent;
-  image?: { src?: string; alt?: string };
+  image?: { src?: string; alt?: string; width?: number; height?: number };
   fullWidth?: boolean;
   bare?: boolean;
 };
@@ -28,6 +28,6 @@ const imageSrc = sanitizeImageSrc(image?.src);
   </summary>
   <div data-tina-field={tinaField(props, 'docText')} class:list={['grid w-full min-w-0 grid-cols-1 gap-4', imageSrc && 'sm:grid-cols-2']}>
     <div class="doc-body min-w-0 px-4"><TinaMarkdown content={docText} components={components} /></div>
-    {imageSrc && <div class="p-4"><img src={imageSrc} alt={image?.alt ?? heading ?? ''} class="rounded-lg" loading="lazy" /></div>}
+    {imageSrc && <div class="p-4"><img src={imageSrc} alt={image?.alt ?? heading ?? ''} width={image?.width} height={image?.height} class="rounded-lg" loading="lazy" /></div>}
   </div>
 </details>
