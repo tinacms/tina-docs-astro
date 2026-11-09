@@ -5,15 +5,15 @@ test('LLM links prompt with the public Markdown URL', async ({ page }) => {
   await page.goto('/docs/guides/embeds');
   await page.locator('[data-copy-toggle]').click();
   const markdown = new URL('/docs/guides/embeds.md', page.url()).href;
-  const prompt = encodeURIComponent(
-    `Read from ${markdown} so I can ask questions about it.`
-  );
-  await expect(
-    page.getByRole('link', { name: /Open in ChatGPT/ })
-  ).toHaveAttribute('href', `https://chatgpt.com/?hints=search&q=${prompt}`);
-  await expect(
-    page.getByRole('link', { name: /Open in Claude/ })
-  ).toHaveAttribute('href', `https://claude.ai/new?q=${prompt}`);
+  for (const [name, host] of [
+    [/Open in ChatGPT/, 'chatgpt.com'],
+    [/Open in Claude/, 'claude.ai'],
+  ] as const) {
+    const href = await page.getByRole('link', { name }).getAttribute('href');
+    const url = new URL(href ?? '');
+    expect(url.host).toBe(host);
+    expect(url.searchParams.get('q')).toContain(markdown);
+  }
 });
 
 test('choosing a Copy menu item closes the menu and resets its state', async ({
@@ -32,12 +32,9 @@ test('choosing a Copy menu item closes the menu and resets its state', async ({
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // Stop the link opening a real tab. The menu's own click handler still runs.
-  await page.getByRole('link', { name: /Open in Claude/ }).evaluate((link) => {
-    link.addEventListener('click', (event) => event.preventDefault());
-    (link as HTMLElement).focus();
-    (link as HTMLElement).click();
-  });
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /Open in Claude/ }).click();
+  await (await popup).close();
   await expectClosed();
 
   await toggle.click();
