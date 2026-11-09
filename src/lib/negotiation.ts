@@ -12,8 +12,8 @@ const DOCS = '/docs';
 
 /**
  * Matches an Accept header that prefers `text/markdown`: it contains it, does
- * not give it `q=0`, and does not list `text/html` first. Starts with `^` and
- * ends with `.*` so it answers the same whether Vercel matches it as-is or
+ * not give it `q=0`, and does not list `text/html` before it. Starts with `^`
+ * and ends with `.*` so it answers the same whether Vercel matches it as-is or
  * wrapped as `^(?:...)$`. Lowercase only (agents send lowercase).
  *
  * Differs from `Negotiator` (used by `tina-docs`) when q-values reorder the two
