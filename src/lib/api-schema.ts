@@ -76,7 +76,12 @@ export type Endpoint = {
   responses: Response[];
 };
 
-export type ApiSchema = { path: string; endpoints: Endpoint[] };
+/**
+ * `error` is set only on a placeholder for a document that did not parse. The
+ * island loader keeps one so the preview can show the problem inline instead
+ * of failing the whole render; `schemaFor` throws it.
+ */
+export type ApiSchema = { path: string; endpoints: Endpoint[]; error?: string };
 
 type Json = Record<string, unknown>;
 
@@ -481,6 +486,7 @@ export function schemaFor(schemas: ApiSchema[], file: string): ApiSchema {
   const found = schemas.find((s) => s.path === file);
   if (!found)
     throw new ApiSchemaError(`${file}: schema not found in API Schema`);
+  if (found.error) throw new ApiSchemaError(found.error);
   return found;
 }
 

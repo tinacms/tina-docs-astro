@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { assertApiEmbeds } from '../src/lib/api-embeds';
+import { assertApiEmbeds, resolveEmbed } from '../src/lib/api-embeds';
 import {
   formatApiGroup,
   parseApiGroup,
@@ -15,6 +15,8 @@ import {
   parse,
   tagSlug,
 } from '../src/lib/api-schema';
+import { parseMDX } from '@tinacms/mdx';
+import { embedTemplates } from '../tina/templates/embeds';
 import { docToMarkdown } from '../src/lib/markdown';
 import { type NavData, navTabs } from '../src/lib/nav';
 import { apiSchema } from '../tina/collections/api-schema';
@@ -196,6 +198,29 @@ test.describe('API schema model', () => {
     expect(errorOf(() => endpointsByTag(fixture, 'nope'))).toBe(
       'fixture-api.json: no endpoints tagged "nope"'
     );
+  });
+
+  test('a placeholder for a document that did not parse throws its error, and the sidebar skips its group', () => {
+    const broken: ApiSchema = {
+      path: 'broken.json',
+      endpoints: [],
+      error: 'broken.json: not valid JSON (Unexpected token)',
+    };
+    expect(() => resolveEmbed([broken], 'broken.json')).toThrow(ApiSchemaError);
+    expect(errorOf(() => resolveEmbed([broken], 'broken.json|GET:/a'))).toBe(
+      'broken.json: not valid JSON (Unexpected token)'
+    );
+    const tree = navTabs(
+      navWith([
+        { apiGroup: formatApiGroup('broken.json', 'items', []) },
+        {
+          apiGroup: formatApiGroup('fixture-api.json', 'items', ['GET:/items']),
+        },
+      ]),
+      'en',
+      [broken, fixture]
+    )[0].tree;
+    expect(tree.map((n) => n.kind === 'group' && n.title)).toEqual(['Items']);
   });
 
   test('the schema field blocks text the build would reject', () => {
@@ -523,4 +548,22 @@ test.describe('apiReference in page bodies', () => {
       )
     ).toContain('gone.json');
   });
+});
+
+test('an apiReference inside another embed’s rich text is not an embed, so no picker can be nested', () => {
+  // Rich-text props of an embed carry no templates, so the parser keeps the tag as plain html.
+  const field = {
+    type: 'rich-text',
+    name: 'body',
+    parser: { type: 'mdx' },
+    templates: embedTemplates,
+  } as Parameters<typeof parseMDX>[1];
+  const mdx =
+    '<Callout\n  body={<>\n    <apiReference schemaFile="fixture-api.json" />\n  </>}\n/>\n';
+  const callout = (
+    parseMDX(mdx, field, (url) => url) as unknown as {
+      children: { props: { body: { children: { type: string }[] } } }[];
+    }
+  ).children[0];
+  expect(callout.props.body.children.map((n) => n.type)).toEqual(['html']);
 });

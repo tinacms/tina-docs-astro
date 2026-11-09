@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
 
@@ -338,6 +338,63 @@ test.describe('API group picker', () => {
     await expect(page.getByRole('checkbox')).toHaveCount(0);
   });
 
+  test('reordering groups keeps each group’s own value and display', async ({
+    page,
+  }) => {
+    await apiTab(page);
+    const rows = page.locator('[aria-roledescription="sortable"]');
+    await expect(rows).toHaveText([
+      /Introduction/,
+      /items/,
+      /Unnamed API group/,
+    ]);
+
+    // Drag "items" below the empty group. Tina's list needs a held press and slow moves.
+    const from = await rows.nth(1).boundingBox();
+    const to = await rows.nth(2).boundingBox();
+    if (!from || !to) throw new Error('rows are not laid out');
+    const x = from.x + 16;
+    await page.mouse.move(x, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    for (let step = 1; step <= 30; step++) {
+      await page.mouse.move(
+        x,
+        from.y +
+          from.height / 2 +
+          (step * (to.y - from.y + to.height * 0.6)) / 30
+      );
+      await page.waitForTimeout(25);
+    }
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(rows).toHaveText([
+      /Introduction/,
+      /Unnamed API group/,
+      /items/,
+    ]);
+
+    // Each group shows its own value in its new position
+    // Let the drop animation finish before clicking
+    await page.waitForTimeout(600);
+    await group(page, '🔌 Unnamed API group').click();
+    await expect(page.getByText('Choose a schema and tag')).toBeVisible();
+    await expect(page.locator('select').nth(1)).toHaveValue('');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await page.getByRole('button', { name: 'API Tab' }).click();
+    await group(page, '🔌 items (fixture-api.json)').click();
+    await expect(page.locator('select').nth(1)).toHaveValue('items');
+    await expect(page.getByRole('checkbox')).toHaveCount(4);
+    await page.getByRole('button', { name: 'API Tab' }).click();
+
+    // Removing the first of the two leaves the other's value intact
+    await rows.nth(1).getByRole('button').last().click();
+    await expect(rows).toHaveText([/Introduction/, /items/]);
+    await rows.nth(1).click();
+    await expect(page.locator('select').nth(1)).toHaveValue('items');
+    await expect(page.getByRole('checkbox')).toHaveCount(4);
+  });
+
   test('removing the second group leaves the first intact', async ({
     page,
   }) => {
@@ -524,5 +581,140 @@ test.describe('apiReference embed', () => {
         }).toPass();
       }
     );
+  });
+});
+
+// --- Picker states ----------------------------------------------------------
+
+/** Opens a docs page form and selects its first API Reference block, which opens the picker. */
+const openEmbedPicker = async (page: Page, doc: string) => {
+  await page.goto(`/admin/index.html#/collections/edit/docs/${doc}`);
+  await page.reload();
+  await enterEditMode(page);
+  await page.getByText('API Reference', { exact: true }).click();
+  await expect(page.locator('select').first()).toBeVisible();
+};
+
+const embedPath = 'docs/api-documentation/empty.mdx';
+
+test.describe('API picker states', () => {
+  test('an embed whose endpoint is gone shows a warning and keeps its value', async ({
+    page,
+  }) => {
+    await withEdited(
+      embedPath,
+      (text) =>
+        text.replace(
+          'schemaFile=""',
+          'schemaFile="fixture-api.json|GET:/gone"'
+        ),
+      async () => {
+        await expect(async () => {
+          await openEmbedPicker(page, 'api-documentation/empty');
+          await expect(page.getByRole('alert')).toContainText('GET:/gone');
+        }).toPass();
+        // Kept as a selected, labelled "missing" option; nothing was changed
+        await expect(page.locator('select').nth(1)).toHaveValue('GET:/gone');
+        await expect(
+          page.locator('select').nth(1).locator('option:checked')
+        ).toHaveText('GET:/gone (missing)');
+        await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+        // An editor action is the only thing that changes it
+        await page.locator('select').nth(1).selectOption('GET:/items');
+        await expect(page.getByRole('alert')).toHaveCount(0);
+      }
+    );
+  });
+
+  test('an embed whose schema is gone shows a warning and keeps its value', async ({
+    page,
+  }) => {
+    await withEdited(
+      embedPath,
+      (text) => text.replace('schemaFile=""', 'schemaFile="gone.json"'),
+      async () => {
+        await expect(async () => {
+          await openEmbedPicker(page, 'api-documentation/empty');
+          await expect(page.getByRole('alert')).toContainText('gone.json');
+        }).toPass();
+        await expect(page.locator('select').first()).toHaveValue('gone.json');
+      }
+    );
+  });
+
+  test('with no schemas both pickers say to add one first', async ({
+    page,
+  }) => {
+    const schema = content('apiSchema/fixture-api.json');
+    const original = readFileSync(schema, 'utf8');
+    unlinkSync(schema);
+    try {
+      await expect(async () => {
+        await page.goto(enNav);
+        await page.reload();
+        await enterEditMode(page);
+        await page.getByText('API Tab', { exact: true }).first().click();
+        await page.getByText('🔌 items (fixture-api.json)').click();
+        await expect(
+          page.getByText('Add a schema in API Schema first')
+        ).toBeVisible({ timeout: 3000 });
+      }).toPass();
+      await expect(page.locator('select')).toHaveCount(0);
+
+      await page.goto(
+        '/admin/index.html#/collections/edit/docs/api-documentation/empty'
+      );
+      await page.reload();
+      // Edit mode is already on in this session, so there may be no button to press
+      const enter = page.getByRole('button', { name: 'Enter Edit Mode' });
+      const block = page.getByText('API Reference', { exact: true });
+      await enter.or(block).first().waitFor();
+      if (await enter.isVisible()) await enter.click();
+      await block.click();
+      await expect(
+        page.getByText('Add a schema in API Schema first')
+      ).toBeVisible();
+      await expect(page.locator('select')).toHaveCount(0);
+    } finally {
+      writeFileSync(schema, original);
+    }
+  });
+
+  test('a schema that does not parse shows an inline error in the island, not a 500', async ({
+    request,
+  }) => {
+    const broken = content('apiSchema/broken.json');
+    writeFileSync(broken, JSON.stringify({ apiSchema: '{nope' }));
+    try {
+      await withEdited(
+        'docs/api-documentation/overview.mdx',
+        (text) => text.replace('fixture-api.json', 'broken.json'),
+        async () => {
+          const post = (url: string) =>
+            request.post(url, {
+              headers: { 'content-type': 'application/x-tina-preview+json' },
+              data: '{}',
+            });
+          await expect(async () => {
+            const doc = await post(
+              '/tina-island/doc?locale=en&path=api-documentation/overview.mdx'
+            );
+            expect(doc.status()).toBe(200);
+            const html = await doc.text();
+            expect(html).toContain('role="alert"');
+            expect(html).toContain('broken.json: not valid JSON');
+            expect(html).toContain('API overview');
+          }).toPass();
+          // The sidebar island renders too, with the other groups
+          const nav = await post(
+            '/tina-island/nav?locale=en&current=/docs/api-documentation/overview'
+          );
+          expect(nav.status()).toBe(200);
+          expect(await nav.text()).toContain('List items');
+        }
+      );
+    } finally {
+      unlinkSync(broken);
+    }
   });
 });

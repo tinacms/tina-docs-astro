@@ -6,7 +6,7 @@ import type {
   NavigationBarQuery,
   NavigationBarZhQuery,
 } from '../../tina/__generated__/types';
-import { type ApiSchema, parse } from './api-schema';
+import { type ApiSchema, ApiSchemaError, parse } from './api-schema';
 import { type Locale, locales } from './locales';
 import type { NavData } from './nav';
 
@@ -75,8 +75,12 @@ export const navOf = (
       ? data.navigationBarZh
       : undefined;
 
-/** Reads and parses every API Schema document. Fails on the first that does not parse. */
-async function readApiSchemas(): Promise<ApiSchema[]> {
+/**
+ * Reads and parses every API Schema document. Strict (the build) fails on the
+ * first that does not parse; lenient (islands) keeps a placeholder carrying the
+ * parse error, so the preview shows it inline.
+ */
+async function readApiSchemas(lenient: boolean): Promise<ApiSchema[]> {
   const schemas: ApiSchema[] = [];
   let after: string | undefined;
   for (;;) {
@@ -87,8 +91,14 @@ async function readApiSchemas(): Promise<ApiSchema[]> {
     const connection = data.apiSchemaConnection;
     for (const edge of connection.edges ?? []) {
       const node = edge?.node;
-      if (node)
-        schemas.push(parse(node._sys.relativePath, node.apiSchema ?? ''));
+      if (!node) continue;
+      const path = node._sys.relativePath;
+      try {
+        schemas.push(parse(path, node.apiSchema ?? ''));
+      } catch (error) {
+        if (!lenient || !(error instanceof ApiSchemaError)) throw error;
+        schemas.push({ path, endpoints: [], error: error.message });
+      }
     }
     if (!connection.pageInfo.hasNextPage) return schemas;
     after = connection.pageInfo.endCursor;
@@ -103,10 +113,10 @@ let cachedSchemas: Promise<ApiSchema[]> | undefined;
  * Never use this from an island route: that runs on demand in production too.
  */
 export const getApiSchemas = (): Promise<ApiSchema[]> => {
-  if (!import.meta.env.PROD) return readApiSchemas();
-  cachedSchemas ??= readApiSchemas();
+  if (!import.meta.env.PROD) return readApiSchemas(false);
+  cachedSchemas ??= readApiSchemas(false);
   return cachedSchemas;
 };
 
 /** Always reads fresh. The island route's `fetch` uses only this, so previews are never stale. */
-export const getApiSchemasFresh = readApiSchemas;
+export const getApiSchemasFresh = () => readApiSchemas(true);
