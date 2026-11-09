@@ -262,6 +262,27 @@ test('alias and settings redirects land on the target page', async ({
   expect(rules).toContain('/docs/start /docs/getting-started/installation');
 });
 
+test('robots.txt allows crawlers and advertises a working sitemap index', async ({
+  request,
+}) => {
+  const response = await request.get('/robots.txt', { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/plain');
+  const body = await response.text();
+  expect(body).toContain('User-agent: *');
+  expect(body).toContain('Allow: /');
+  expect(body).not.toContain('Disallow');
+  const sitemapLines = body.split('\n').filter((l) => l.startsWith('Sitemap:'));
+  expect(sitemapLines).toHaveLength(1);
+  const url = new URL(sitemapLines[0].slice('Sitemap:'.length).trim());
+  expect(url.protocol).toMatch(/^https?:$/);
+  expect(url.pathname).toBe('/sitemap-index.xml');
+  // The fixture site URL is not the test server's origin, so fetch by path.
+  const index = await request.get(url.pathname);
+  expect(index.status()).toBe(200);
+  expect(await index.text()).toContain('sitemap-0.xml');
+});
+
 test('every docs page is available as Markdown', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
