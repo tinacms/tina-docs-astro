@@ -1,6 +1,47 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('LLM links prompt with the public Markdown URL', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  await page.locator('[data-copy-toggle]').click();
+  const markdown = new URL('/docs/guides/embeds.md', page.url()).href;
+  for (const [name, host] of [
+    [/Open in ChatGPT/, 'chatgpt.com'],
+    [/Open in Claude/, 'claude.ai'],
+  ] as const) {
+    const href = await page.getByRole('link', { name }).getAttribute('href');
+    const url = new URL(href ?? '');
+    expect(url.host).toBe(host);
+    expect(url.searchParams.get('q')).toContain(markdown);
+  }
+});
+
+test('choosing a Copy menu item closes the menu and resets its state', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  const expectClosed = async () => {
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  };
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /Open in Claude/ }).click();
+  await (await popup).close();
+  await expectClosed();
+
+  await toggle.click();
+  await panel.getByRole('button', { name: /Copy page/ }).click();
+  await expectClosed();
+});
+
 test('docs page ships no bridge request, form payload or React', async ({
   page,
 }) => {
