@@ -119,9 +119,7 @@ test('the nav island returns each locale its own links', async ({
 });
 
 test('mermaid diagrams survive a live edit', async ({ page }) => {
-  await page.goto(
-    '/admin/index.html#/~/docs/guides/diagrams'
-  );
+  await page.goto('/admin/index.html#/~/docs/guides/diagrams');
   await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
   const preview = page.frameLocator('#tina-iframe');
   const diagrams = preview.locator('[data-mermaid-output] svg');

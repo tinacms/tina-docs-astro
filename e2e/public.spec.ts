@@ -55,9 +55,9 @@ test('identical diagrams keep unique ids after a theme change', async ({
   await root.evaluate((el) => el.classList.remove('dark'));
   await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
   await expect(graphics).toHaveCount(total);
-  const ids = await page.locator('[data-mermaid] [id]').evaluateAll((els) =>
-    els.map((el) => el.id)
-  );
+  const ids = await page
+    .locator('[data-mermaid] [id]')
+    .evaluateAll((els) => els.map((el) => el.id));
   expect(new Set(ids).size).toBe(ids.length);
 });
 
