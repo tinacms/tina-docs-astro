@@ -99,11 +99,14 @@ function RenameInput({
   label,
   onSave,
   onCancel,
+  onKeyDone,
 }: {
   initial: string;
   label: string;
   onSave: (name: string) => void;
   onCancel: () => void;
+  /** Enter or Escape ended the rename (not a blur), so focus should come back. */
+  onKeyDone: () => void;
 }) {
   const [value, setValue] = useState(initial);
   const done = useRef(false);
@@ -130,6 +133,12 @@ function RenameInput({
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => finish(true)}
       onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          // Without this, Enter would also "click" the entry button that
+          // takes focus when this input unmounts, and reopen the rename.
+          e.preventDefault();
+          onKeyDone();
+        }
         if (e.key === 'Enter') finish(true);
         else if (e.key === 'Escape') finish(false);
       }}
@@ -175,6 +184,15 @@ export function FileTreeItem({
   const isDragging = dragState.draggedIndex === index;
   const isDragOver = dragState.overIndex === index && dragState.position;
   const label = name || '(unnamed)';
+  // After a keyboard rename the input unmounts; put focus on the entry again.
+  const nameButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!isEditing && refocus.current) {
+      refocus.current = false;
+      nameButton.current?.focus();
+    }
+  }, [isEditing]);
 
   const handleDragOver = (e: DragEvent) => {
     if (dragState.draggedIndex === null) return;
@@ -200,7 +218,7 @@ export function FileTreeItem({
     <div>
       <div
         className={[
-          'group relative flex w-fit min-w-full items-center gap-2 rounded px-2 py-1 text-sm hover:bg-gray-50',
+          'group relative flex w-full min-w-0 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-gray-50',
           !isEditing && 'cursor-grab active:cursor-grabbing',
           isDragging && 'opacity-50',
           isDragOver && dragState.position && DROP_CLASS[dragState.position],
@@ -259,13 +277,18 @@ export function FileTreeItem({
               label={`Rename ${label}`}
               onSave={(next) => actions.onRename(index, next)}
               onCancel={() => actions.setEditingIndex(null)}
+              onKeyDone={() => {
+                refocus.current = true;
+              }}
             />
           ) : (
             <button
+              ref={nameButton}
               type='button'
               aria-label={`Rename ${label}`}
+              title={label}
               onClick={() => actions.setEditingIndex(index)}
-              className={`cursor-pointer whitespace-nowrap rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isFolder ? 'font-medium' : ''}`}
+              className={`min-w-0 cursor-pointer truncate rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isFolder ? 'font-medium' : ''}`}
             >
               {label}
             </button>

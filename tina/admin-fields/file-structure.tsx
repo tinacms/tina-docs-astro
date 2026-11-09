@@ -242,7 +242,7 @@ const FileStructureField = wrapFieldsWithMeta(({ input }) => {
 
         <div className='min-h-[200px] min-w-0 overflow-x-auto p-4 font-mono text-sm'>
           {tree.length === 0 ? (
-            <div className='py-8 text-center text-gray-500'>
+            <div className='break-words py-8 text-center text-gray-500'>
               <div className='mb-2'>No files or folders yet</div>
               <div className='text-xs'>
                 Click "Add Folder" or "Add File" to get started

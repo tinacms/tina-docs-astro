@@ -458,6 +458,11 @@ test.describe('custom admin fields', () => {
           document.documentElement.clientWidth
       );
       expect(overflow).toBeLessThanOrEqual(0);
+      // The redirect source stays readable next to a long destination
+      const sourceBox = await page
+        .getByText('docs/start', { exact: true })
+        .boundingBox();
+      expect(sourceBox?.width).toBeGreaterThan(60);
       const group = page.getByRole('radiogroup', { name: 'Theme' });
       const boxes = await group
         .getByRole('radio')
@@ -1036,6 +1041,10 @@ test.describe('custom admin fields', () => {
       await rename.fill('docs');
       await rename.press('Enter');
       await expect(page.getByText('4 items total')).toBeVisible();
+      // Keyboard focus returns to the renamed entry
+      await expect(
+        page.getByRole('button', { name: 'Rename docs' })
+      ).toBeFocused();
 
       // Escape cancels a rename
       await page.getByText('README.md', { exact: true }).click();
@@ -1194,6 +1203,18 @@ test.describe('custom admin fields', () => {
           .first()
           .click();
       }
+      expect(await overflow()).toBeLessThanOrEqual(0);
+    });
+    // A very long name truncates instead of pushing the row's buttons away
+    await restoring(adminFieldsDoc, async () => {
+      await openEmbed(page, 'File Structure');
+      await page.getByRole('button', { name: 'Add folder at root' }).click();
+      const rename = page.getByRole('textbox', { name: /rename/i });
+      await rename.fill('n'.repeat(80));
+      await rename.press('Enter');
+      await expect(
+        page.getByRole('button', { name: /^Delete n+/ })
+      ).toBeInViewport({ ratio: 1 });
       expect(await overflow()).toBeLessThanOrEqual(0);
     });
     await openEmbed(page, 'Image');

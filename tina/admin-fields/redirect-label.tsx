@@ -20,7 +20,10 @@ export function redirectLabel(item: {
     { className: 'flex w-full min-w-0 items-center gap-2' },
     createElement(
       'span',
-      { className: 'min-w-0 truncate font-semibold text-orange-600' },
+      {
+        className:
+          'max-w-[45%] flex-none truncate font-semibold text-orange-600',
+      },
       displayPath(item.source)
     ),
     createElement(

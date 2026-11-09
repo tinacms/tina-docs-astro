@@ -58,6 +58,9 @@ export default wrapFieldsWithMeta(({ input, field }) => {
   // Latest props for the editor's change listener, which outlives renders.
   const onChangeRef = useRef(input.onChange);
   onChangeRef.current = input.onChange;
+  // Latest value for the editor, which is created after an async load
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   // Mount Monaco on desktop. The editor needs the container, so the container
   // renders in every mode that can still become the editor.
@@ -76,7 +79,7 @@ export default wrapFieldsWithMeta(({ input, field }) => {
           noSyntaxValidation: true,
         });
         editor = monaco.editor.create(container, {
-          value,
+          value: valueRef.current,
           language: 'javascript',
           theme: 'vs',
           ariaLabel: label,
@@ -101,7 +104,12 @@ export default wrapFieldsWithMeta(({ input, field }) => {
           setHeight(Math.max(editor?.getContentHeight() ?? 0, MINIMUM_HEIGHT));
         editor.onDidContentSizeChange(resize);
         editor.onDidChangeModelContent(() => {
-          if (editor) onChangeRef.current(editor.getValue());
+          // A reset replays the field value into the editor; writing it back
+          // would parse stored real spaces and mark the form dirty.
+          const text = editor?.getValue();
+          if (text !== undefined && text !== valueRef.current) {
+            onChangeRef.current(text);
+          }
         });
         resize();
         setMode('monaco');
