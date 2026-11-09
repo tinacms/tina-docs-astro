@@ -52,7 +52,7 @@ const muted = 'text-neutral-text-secondary';
       return (
         <li class="py-1.5">
           <div class="flex flex-wrap items-baseline gap-x-2">
-            <code class="font-mono font-semibold text-neutral-text">{prop.name}</code>
+            <code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{prop.name}</code>
             <span class="font-mono text-neutral-text-secondary">{typeText(prop.schema)}</span>
             {prop.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
             {flags(prop.schema).map((flag) => <span class="text-xs text-neutral-text-secondary">{flag}</span>)}

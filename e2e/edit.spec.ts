@@ -1,6 +1,6 @@
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 // Fail a navigation test on any page error or console.error
 const failOnErrors = (page: Page) => {
@@ -638,6 +638,50 @@ test.describe('API picker states', () => {
           await expect(page.getByRole('alert')).toContainText('gone.json');
         }).toPass();
         await expect(page.locator('select').first()).toHaveValue('gone.json');
+      }
+    );
+  });
+
+  const overflows = (el: Locator) =>
+    el.evaluate((node) => node.scrollWidth > node.clientWidth + 1);
+
+  test('long endpoint labels and the description wrap in the group picker on a phone', async ({
+    page,
+  }) => {
+    const longSummary =
+      'List every item that this deliberately long summary describes in far more words than a phone shows';
+    await withEdited(
+      'apiSchema/fixture-api.json',
+      (text) => text.replace('List items', longSummary),
+      async () => {
+        await page.setViewportSize({ width: 390, height: 800 });
+        await apiTab(page);
+        await group(page, '🔌 items (fixture-api.json)').click();
+        await expect(page.getByText(longSummary)).toBeVisible();
+        expect(await overflows(page.locator('fieldset'))).toBe(false);
+        expect(
+          await overflows(page.getByText(/Pick a schema, then a tag/))
+        ).toBe(false);
+      }
+    );
+  });
+
+  test('the description wraps in the embed picker on a phone', async ({
+    page,
+  }) => {
+    await withEdited(
+      embedPath,
+      (text) => text.replace('schemaFile=""', 'schemaFile="fixture-api.json"'),
+      async () => {
+        // The embed form opens from the editor, so open it wide, then shrink.
+        await expect(async () => {
+          await openEmbedPicker(page, 'api-documentation/empty');
+          await expect(page.getByText(/An API Schema file/)).toBeVisible();
+        }).toPass();
+        await page.setViewportSize({ width: 390, height: 800 });
+        expect(await overflows(page.getByText(/An API Schema file/))).toBe(
+          false
+        );
       }
     );
   });

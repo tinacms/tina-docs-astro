@@ -651,6 +651,65 @@ test('nested schemas and responses are details that toggle by keyboard, with or 
   }
 });
 
+test('long property names wrap on a phone, in light and dark, nested one and two levels deep', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    const long = page.locator('.api-endpoint code', {
+      hasText: 'equipmentSafeWorkingDistanceBritishStandard',
+    });
+    // One name at the owner level, one inside owner.address
+    await expect(long).toHaveCount(2);
+    for (const code of await long.all()) {
+      const fits = await code.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth + 1
+        );
+      });
+      expect(fits, `a long name fits (dark: ${dark})`).toBe(true);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  }
+});
+
+test('parameter rows are inset from the card border', async ({ page }) => {
+  await page.goto(allRoutes);
+  const list = page
+    .locator('.api-endpoint')
+    .filter({ hasText: 'Parameters' })
+    .locator('ul')
+    .first();
+  const inset = await list.evaluate((ul) => {
+    const row = ul.querySelector('li')?.getBoundingClientRect();
+    return row ? row.left - ul.getBoundingClientRect().left : -1;
+  });
+  expect(inset).toBeGreaterThanOrEqual(12);
+});
+
+test('a property written as allOf around one $ref shows the referenced type and enum', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const status = page
+    .locator('.api-endpoint li')
+    .filter({ hasText: 'Lifecycle state' })
+    .last();
+  await expect(status).toContainText('string (slug)');
+  await expect(status).toContainText('Enum: active, archived');
+  await expect(status).toContainText('Lifecycle state');
+});
+
 test('schema text is escaped: a script description and a <b> enum add no elements', async ({
   page,
 }) => {

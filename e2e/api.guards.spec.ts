@@ -112,6 +112,18 @@ test.describe('API schema model', () => {
     );
   });
 
+  test('an allOf around one $ref keeps the referenced type, format and enum', () => {
+    const item = endpoint(fixture, 'GET:/items/{itemId}').responses[0]
+      .content[0].schema;
+    const status = item?.properties?.find((p) => p.name === 'status')?.schema;
+    expect(status).toMatchObject({
+      type: 'string',
+      format: 'slug',
+      enumValues: ['active', 'archived'],
+      description: 'Lifecycle state',
+    });
+  });
+
   test('a recursive $ref ends at its second occurrence, shown by name', () => {
     const root = endpoint(fixture, 'GET:/tree').responses[0].content[0].schema;
     const children = root?.properties?.find((p) => p.name === 'children');

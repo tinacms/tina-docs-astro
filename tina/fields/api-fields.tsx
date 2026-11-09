@@ -191,6 +191,8 @@ const Labelled = ({
       // Same inset as Tina's own fields, so the picker lines up with them.
       padding: '0 8px',
       marginBottom: 12,
+      // Tina's form wrapper sets nowrap, which stops long labels wrapping.
+      whiteSpace: 'normal',
     }}
   >
     {field.label !== false && (

@@ -62,7 +62,7 @@ const sectionClass = 'mt-6 mb-2 text-xl font-light text-brand-primary';
             {params.map((param) => (
               <li class="py-2">
                 <div class="flex flex-wrap items-baseline gap-x-2">
-                  <code class="font-mono font-semibold text-neutral-text">{param.name}</code>
+                  <code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{param.name}</code>
                   <span class="font-mono text-neutral-text-secondary">{param.type}</span>
                   {param.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
                 </div>

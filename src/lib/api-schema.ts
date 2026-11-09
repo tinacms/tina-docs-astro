@@ -266,7 +266,13 @@ export function parse(path: string, jsonText: string): ApiSchema {
       ? raw.anyOf.map((v) => build(v, stack))
       : undefined;
 
-    let type = types.join(' | ');
+    // `allOf` around a single `$ref` is how OpenAPI 3.0 adds a description to
+    // a reference, so the wrapper is the referenced schema, not a new object.
+    const sole =
+      parts.length === 1 && types.length === 0 && !isObject(raw.properties)
+        ? parts[0]
+        : undefined;
+    let type = types.join(' | ') || sole?.type || '';
     if (!type) {
       type = properties || parts.length ? 'object' : items ? 'array' : 'any';
     }
@@ -277,10 +283,12 @@ export function parse(path: string, jsonText: string): ApiSchema {
 
     return {
       type,
-      format: str(raw.format),
+      format: str(raw.format) ?? sole?.format,
       description:
         str(raw.description) ?? parts.find((p) => p.description)?.description,
-      enumValues: Array.isArray(raw.enum) ? raw.enum.map(show) : undefined,
+      enumValues: Array.isArray(raw.enum)
+        ? raw.enum.map(show)
+        : sole?.enumValues,
       defaultValue: raw.default === undefined ? undefined : show(raw.default),
       nullable: nullable || undefined,
       readOnly: raw.readOnly === true || undefined,
