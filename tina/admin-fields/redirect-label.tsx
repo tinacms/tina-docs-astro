@@ -15,35 +15,41 @@ export function redirectLabel(item: {
   permanent?: boolean;
 }): ReactNode {
   if (!item.source || !item.destination) return 'Add Redirect';
+  // The paths share one line that can shrink; on a narrow form the badge wraps
+  // under them instead of squeezing both paths to a letter.
   return createElement(
     'span',
-    { className: 'flex w-full min-w-0 items-center gap-2' },
+    { className: 'flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1' },
     createElement(
       'span',
-      {
-        className:
-          'max-w-[45%] flex-none truncate font-semibold text-orange-600',
-      },
-      displayPath(item.source)
-    ),
-    createElement(
-      'svg',
-      {
-        className: 'h-4 w-4 flex-none text-slate-600',
-        viewBox: '0 0 20 20',
-        fill: 'currentColor',
-        'aria-hidden': true,
-      },
-      createElement('path', {
-        fillRule: 'evenodd',
-        clipRule: 'evenodd',
-        d: 'M10.3 3.3a1 1 0 011.4 0l5 5a1 1 0 010 1.4l-5 5a1 1 0 01-1.4-1.4L13.6 10H4a1 1 0 110-2h9.6l-3.3-3.3a1 1 0 010-1.4z',
-      })
-    ),
-    createElement(
-      'span',
-      { className: 'min-w-0 truncate font-semibold text-green-600' },
-      displayPath(item.destination)
+      { className: 'flex min-w-0 flex-1 basis-[10rem] items-center gap-2' },
+      createElement(
+        'span',
+        {
+          className:
+            'min-w-0 max-w-[45%] flex-none truncate font-semibold text-orange-600',
+        },
+        displayPath(item.source)
+      ),
+      createElement(
+        'svg',
+        {
+          className: 'h-4 w-4 flex-none text-slate-600',
+          viewBox: '0 0 20 20',
+          fill: 'currentColor',
+          'aria-hidden': true,
+        },
+        createElement('path', {
+          fillRule: 'evenodd',
+          clipRule: 'evenodd',
+          d: 'M10.3 3.3a1 1 0 011.4 0l5 5a1 1 0 010 1.4l-5 5a1 1 0 01-1.4-1.4L13.6 10H4a1 1 0 110-2h9.6l-3.3-3.3a1 1 0 010-1.4z',
+        })
+      ),
+      createElement(
+        'span',
+        { className: 'min-w-0 truncate font-semibold text-green-600' },
+        displayPath(item.destination)
+      )
     ),
     createElement(
       'span',

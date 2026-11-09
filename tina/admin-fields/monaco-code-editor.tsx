@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor';
+import { useEffect, useRef, useState } from 'react';
 import { wrapFieldsWithMeta } from 'tinacms';
 
 const MINIMUM_HEIGHT = 75;
@@ -109,6 +109,7 @@ export default wrapFieldsWithMeta(({ input, field }) => {
           const text = editor?.getValue();
           if (text !== undefined && text !== valueRef.current) {
             onChangeRef.current(text);
+            valueRef.current = text;
           }
         });
         resize();

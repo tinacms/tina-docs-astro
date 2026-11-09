@@ -218,7 +218,7 @@ export function FileTreeItem({
     <div>
       <div
         className={[
-          'group relative flex w-full min-w-0 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-gray-50',
+          'group relative flex w-fit min-w-full items-center gap-2 rounded px-2 py-1 text-sm hover:bg-gray-50',
           !isEditing && 'cursor-grab active:cursor-grabbing',
           isDragging && 'opacity-50',
           isDragOver && dragState.position && DROP_CLASS[dragState.position],
@@ -287,8 +287,10 @@ export function FileTreeItem({
               type='button'
               aria-label={`Rename ${label}`}
               title={label}
+              // At most 16rem, and 30% of the tree box so Delete stays in view
+              style={{ maxWidth: 'min(16rem, 30cqw)' }}
               onClick={() => actions.setEditingIndex(index)}
-              className={`min-w-0 cursor-pointer truncate rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isFolder ? 'font-medium' : ''}`}
+              className={`min-w-[4.5rem] cursor-pointer truncate rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isFolder ? 'font-medium' : ''}`}
             >
               {label}
             </button>

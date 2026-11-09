@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { type Page, expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 // Fail a navigation test on any page error or console.error
 const failOnErrors = (page: Page, ignoreUrl?: RegExp) => {
@@ -459,29 +459,47 @@ test.describe('custom admin fields', () => {
       });
       const page = await context.newPage();
       const errors = failOnErrors(page);
-      await page.goto(settingsUrl);
-      await maybeEnterEditMode(page);
-      await expect(
-        page.getByRole('radiogroup', { name: 'Theme' })
-      ).toBeVisible();
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
-      // The redirect source stays readable next to a long destination
-      const sourceBox = await page
-        .getByText('docs/start', { exact: true })
-        .boundingBox();
-      expect(sourceBox?.width).toBeGreaterThan(60);
-      const group = page.getByRole('radiogroup', { name: 'Theme' });
-      const boxes = await group
-        .getByRole('radio')
-        .evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().left))
+      const longSource = '/docs/some-extremely-long-source-path-with-no-spaces';
+      const longDestination = '/docs/another-extremely-long-destination-path';
+      await restoring(settingsFile, async () => {
+        const config = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+        config.redirects.push({
+          source: longSource,
+          destination: longDestination,
+          permanent: true,
+        });
+        fs.writeFileSync(settingsFile, JSON.stringify(config, null, 2));
+        await page.goto(settingsUrl);
+        await maybeEnterEditMode(page);
+        await expect(
+          page.getByRole('radiogroup', { name: 'Theme' })
+        ).toBeVisible();
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth
         );
-      expect(new Set(boxes).size).toBe(1); // one column
+        expect(overflow).toBeLessThanOrEqual(0);
+        // The redirect source stays readable next to a long destination
+        const sourceBox = await page
+          .getByText('docs/start', { exact: true })
+          .boundingBox();
+        expect(sourceBox?.width).toBeGreaterThan(60);
+        // With both paths long, neither collapses to a letter
+        for (const path of [longSource, longDestination]) {
+          const box = await page
+            .getByText(path.slice(1), { exact: true })
+            .boundingBox();
+          expect(box?.width, path).toBeGreaterThan(60);
+        }
+        const group = page.getByRole('radiogroup', { name: 'Theme' });
+        const boxes = await group
+          .getByRole('radio')
+          .evaluateAll((els) =>
+            els.map((el) => Math.round(el.getBoundingClientRect().left))
+          );
+        expect(new Set(boxes).size).toBe(1); // one column
+      });
       expect(errors).toEqual([]);
       await context.close();
     });
@@ -1180,44 +1198,80 @@ test.describe('custom admin fields', () => {
     });
     const page = await context.newPage();
     const errors = failOnErrors(page);
-    const overflow = () =>
-      page.evaluate(
+    const overflow = (p: Page) =>
+      p.evaluate(
         () =>
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth
       );
-    await restoring(adminFieldsDoc, async () => {
-      // Ten nested folders with long names
-      const deep = Array.from(
-        { length: 10 },
-        (_, i) =>
-          `{ id: "d${i}", name: "a-very-long-folder-name-${i}", type: "folder", parentId: ${i ? `"d${i - 1}"` : 'null'} }`
-      ).join(',\n    ');
-      fs.writeFileSync(
-        adminFieldsDoc,
-        fs
-          .readFileSync(adminFieldsDoc, 'utf8')
-          .replace(
-            /fileStructure=\{\[[\s\S]*?\]\}/,
-            `fileStructure={[\n    ${deep}\n  ]}`
-          )
-      );
-      await expect(async () => {
-        await openEmbed(page, 'File Structure');
-        await expect(page.getByText('10 items total')).toBeVisible({
-          timeout: 4000,
-        });
-      }).toPass({ timeout: 30000 });
-      errors.length = 0;
-      // Open every folder so the tree is as deep as it gets
-      for (let i = 0; i < 9; i++) {
-        await page
-          .getByRole('button', { name: /expand/i })
-          .first()
-          .click();
-      }
-      expect(await overflow()).toBeLessThanOrEqual(0);
+    // Ten nested folders: a deep tree scrolls inside its box, and every name
+    // stays wide enough to read and to click for a rename.
+    const deepTree = async (p: Page, url: string) => {
+      await restoring(adminFieldsDoc, async () => {
+        const deep = Array.from(
+          { length: 10 },
+          (_, i) =>
+            `{ id: "d${i}", name: "folder-${i}", type: "folder", parentId: ${i ? `"d${i - 1}"` : 'null'} }`
+        ).join(',\n    ');
+        fs.writeFileSync(
+          adminFieldsDoc,
+          fs
+            .readFileSync(adminFieldsDoc, 'utf8')
+            .replace(
+              /fileStructure=\{\[[\s\S]*?\]\}/,
+              `fileStructure={[\n    ${deep}\n  ]}`
+            )
+        );
+        await expect(async () => {
+          await p.goto('about:blank');
+          await p.goto(url);
+          await maybeEnterEditMode(p);
+          const pill = p.getByText('File Structure', { exact: true }).last();
+          await pill.waitFor({ timeout: 8000 });
+          await pill.click();
+          await expect(p.getByText('10 items total')).toBeVisible({
+            timeout: 4000,
+          });
+        }).toPass({ timeout: 30000 });
+        errors.length = 0;
+        for (let i = 0; i < 9; i++) {
+          await p
+            .getByRole('button', { name: /expand/i })
+            .first()
+            .click();
+        }
+        for (let i = 0; i < 10; i++) {
+          const box = await p
+            .getByRole('button', { name: `Rename folder-${i}`, exact: true })
+            .boundingBox();
+          expect(box?.width ?? 0, `folder-${i} name width`).toBeGreaterThan(40);
+        }
+        expect(await overflow(p)).toBeLessThanOrEqual(0);
+      });
+    };
+    await deepTree(page, adminFieldsUrl);
+    await deepTree(page, '/admin/index.html#/~/docs/guides/admin-fields');
+    // The desktop visual editor and the same page on a touch phone
+    const wide = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      baseURL: test.info().project.use.baseURL,
     });
+    const widePage = await wide.newPage();
+    const wideErrors = failOnErrors(widePage);
+    await deepTree(widePage, '/admin/index.html#/~/docs/guides/admin-fields');
+    expect(wideErrors).toEqual([]);
+    await wide.close();
+    const touch = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      baseURL: test.info().project.use.baseURL,
+    });
+    const touchPage = await touch.newPage();
+    const touchErrors = failOnErrors(touchPage);
+    await deepTree(touchPage, adminFieldsUrl);
+    expect(touchErrors).toEqual([]);
+    await touch.close();
     // A very long name truncates instead of pushing the row's buttons away
     await restoring(adminFieldsDoc, async () => {
       await openEmbed(page, 'File Structure');
@@ -1228,11 +1282,11 @@ test.describe('custom admin fields', () => {
       await expect(
         page.getByRole('button', { name: /^Delete n+/ })
       ).toBeInViewport({ ratio: 1 });
-      expect(await overflow()).toBeLessThanOrEqual(0);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
     await openEmbed(page, 'Image');
     await expect(page.getByLabel('Alt Text')).toBeVisible();
-    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
     await context.close();
   });
