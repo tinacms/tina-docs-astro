@@ -234,6 +234,12 @@ const adminFieldsUrl =
 const settingsUrl = '/admin/index.html#/collections/edit/settings/config';
 const monacoCdn = /cdn\.jsdelivr\.net\/npm\/monaco-editor/;
 
+/**
+ * Writes a file's own bytes back. On CI Tina's watcher sometimes misses a
+ * write that lands soon after another, so a second write makes it re-index.
+ */
+const nudge = (file: string) => fs.writeFileSync(file, fs.readFileSync(file));
+
 /** Runs `body`, then puts the file back exactly as it was. */
 const restoring = async (file: string, body: () => Promise<void>) => {
   const original = fs.readFileSync(file);
@@ -241,6 +247,8 @@ const restoring = async (file: string, body: () => Promise<void>) => {
     await body();
   } finally {
     fs.writeFileSync(file, original);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    nudge(file);
   }
 };
 
@@ -372,6 +380,7 @@ test.describe('custom admin fields', () => {
         // the form shows it.
         const showsTheme = (text: string) =>
           expect(async () => {
+            nudge(settingsFile);
             await page.goto('about:blank');
             await page.goto(settingsUrl);
             await maybeEnterEditMode(page);
