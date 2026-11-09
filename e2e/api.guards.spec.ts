@@ -28,7 +28,7 @@ const textOf = (path: string) =>
 
 const petstore = parse(
   'Swagger-Petstore.json',
-  textOf('content/apiSchema/Swagger-Petstore.json')
+  textOf('e2e/fixtures/swagger-petstore.json')
 );
 const fixture = parse(
   'fixture-api.json',
@@ -233,7 +233,7 @@ test.describe('API schema model', () => {
     expect(validate('{}')).toMatch(/not an OpenAPI document/);
     expect(validate('{"openapi":"3.0.0"}')).toMatch(/missing "paths"/);
     expect(
-      validate(textOf('content/apiSchema/Swagger-Petstore.json'))
+      validate(textOf('e2e/fixtures/swagger-petstore.json'))
     ).toBeUndefined();
   });
 });
