@@ -84,6 +84,16 @@ Intentional differences from `tina-docs`:
 
 - Hosting under a sub-path (`base`).
 - The API-schema collection, the API reference embed and the `/api/*` routes.
+- GitHub last-edited metadata (`Last updated by <author>`, "See history"). It needs a GitHub API call and token at build time. The page shows only the `last_edited` date Tina sets on each save, with no author or history link.
+- The `theme-color` meta tag (tina-docs sets it in `layout.tsx`). Add it to `src/layouts/Base.astro` if you want browser chrome tinting.
+- Mermaid diagrams.
+- Google Tag Manager.
+- `robots.txt` (tina-docs generates it with `next-sitemap`). The sitemap itself is supported.
+- `og:title` and `og:description`. Only `og:image` and `twitter:card` are emitted, and only when an OG image URL is set.
+- Open in ChatGPT and Open in Claude in the copy menu.
+- The global error page ("Sorry, Friend! Something went wrong!"). Only `404.astro` exists.
+
+This list is accurate for `main` as of the commit that introduced it. When a feature lands, remove its entry.
 
 ## Porting from `tina-docs`
 
@@ -94,7 +104,7 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | `docs` collection | Kept | Same fields, `body` templates as below |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
 | `settings` collection | Kept, trimmed | Theme gallery, roadmap and licence URLs dropped; redirects kept |
-| `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
+| `site-config` collection | Deferred | Colour gradient settings need a gradient/colour-scheme system; the six themes ship and are chosen with `selectedTheme` in `settings` |
 | `seo-information` field | Kept | Plain string fields; character-count input dropped |
 | `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
 | `API-schema` collection | Deferred | Needs Next API routes |
