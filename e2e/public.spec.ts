@@ -1,6 +1,143 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('mermaid code blocks render as diagrams in light and dark', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/diagrams');
+  const diagrams = page.locator('[data-mermaid]');
+  await expect(diagrams.first()).toBeVisible();
+  const total = await diagrams.count();
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+  await expect(page.locator('[data-mermaid-source]:visible')).toHaveCount(0);
+  const nodeFill = () =>
+    page
+      .locator('[data-mermaid-output] svg .node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+});
+
+test('diagrams have an accessible name and description', async ({ page }) => {
+  await page.goto('/docs/guides/diagrams');
+  const graphic = page.locator('[data-mermaid-output] svg').first();
+  await expect(graphic).toHaveAccessibleName('Diagram');
+  await expect(graphic).toHaveAccessibleDescription(/flowchart TD/);
+  const results = await new AxeBuilder({ page })
+    .include('[data-mermaid]')
+    .analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical'
+  );
+  expect(serious.map((v) => v.id)).toEqual([]);
+});
+
+test('identical diagrams keep unique ids after a theme change', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/diagrams');
+  const graphics = page.locator('[data-mermaid-output] svg');
+  const total = await page.locator('[data-mermaid]').count();
+  await expect(graphics).toHaveCount(total);
+  const root = page.locator('html');
+  // Light to dark and back restores the light diagrams from the cache.
+  const nodeFill = () =>
+    graphics
+      .last()
+      .locator('.node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  await root.evaluate((el) => el.classList.add('dark'));
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
+  await root.evaluate((el) => el.classList.remove('dark'));
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
+  await expect(graphics).toHaveCount(total);
+  const ids = await page
+    .locator('[data-mermaid] [id]')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/mermaid\.core\./, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/docs/guides/diagrams');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'loading');
+  await expect(diagram.locator('pre')).toBeHidden();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '256px'
+  );
+  release();
+  await expect(diagram.locator('svg')).toBeVisible();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '0px'
+  );
+});
+
+test('a diagram falls back to code when Mermaid fails to load', async ({
+  page,
+}) => {
+  await page.route(/\/mermaid\.core\./, (route) => route.abort());
+  await page.goto('/docs/guides/diagrams');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'failed');
+  await expect(diagram.locator('pre')).toBeVisible();
+});
+
+test('a diagram stays as code without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/docs/guides/diagrams');
+  await expect(page.locator('[data-mermaid] pre').first()).toBeVisible();
+  await context.close();
+});
+
+test('a page without a diagram requests no Mermaid code', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', async (response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(await response.text());
+    }
+  });
+  await page.goto('/docs/guides/search');
+  await page.waitForLoadState('networkidle');
+  expect(await page.locator('[data-mermaid]').count()).toBe(0);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(scripts.some((source) => source.includes('flowchart'))).toBe(false);
+});
+
+test('invalid mermaid source stays visible as code', async ({ page }) => {
+  await page.route('**/docs/guides/search', async (route) => {
+    const response = await route.fetch();
+    const diagram =
+      '<div data-mermaid id="bad"><pre data-mermaid-source>not a diagram ((((</pre><div data-mermaid-output></div></div>';
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace('</main>', `${diagram}</main>`),
+    });
+  });
+  await page.goto('/docs/guides/search');
+  await expect(page.locator('#bad')).toHaveAttribute(
+    'data-mermaid-state',
+    'failed'
+  );
+  await expect(page.locator('#bad pre')).toBeVisible();
+  await expect(page.locator('#bad svg')).toHaveCount(0);
+  await expect(page.getByText('Syntax error in text')).toHaveCount(0);
+});
+
 test('LLM links prompt with the public Markdown URL', async ({ page }) => {
   await page.goto('/docs/guides/embeds');
   await page.locator('[data-copy-toggle]').click();
@@ -130,7 +267,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(10);
+  expect(urls).toHaveLength(11);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -240,7 +377,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(11);
+  expect(pages).toHaveLength(12);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {

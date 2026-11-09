@@ -52,6 +52,10 @@
             {
               "slug": "content/docs/guides/locales.mdx",
               "_template": "item"
+            },
+            {
+              "slug": "content/docs/guides/diagrams.mdx",
+              "_template": "item"
             }
           ]
         },

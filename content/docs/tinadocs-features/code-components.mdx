@@ -180,7 +180,7 @@ The diagram shares the code block node in the editor, but lets you preview what 
 
 <Callout
   body={<>
-    Mermaid Rendering is **client-side** only, so server-side previews wont show diagrams
+    Diagrams render in the browser, so they need JavaScript. Without it, the diagram source shows as code.
   </>}
   variant="warning"
 />
@@ -188,7 +188,6 @@ The diagram shares the code block node in the editor, but lets you preview what 
 ### Flowcharts
 
 ```mermaid
-%% This won't render without implementing a rendering engine (e.g. mermaid on npm)
 flowchart TD
     id1(this is an example flow diagram) 
     --> id3(Click the top button to preview the changes)
@@ -197,7 +196,6 @@ flowchart TD
 ### Sequence Diagrams
 
 ```mermaid
-%% This won't render without implementing a rendering engine (e.g. mermaid on npm)
 sequenceDiagram
     participant Client
     participant API

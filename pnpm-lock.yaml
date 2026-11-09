@@ -47,6 +47,9 @@ importers:
       graphql:
         specifier: ^15.10.1
         version: 15.10.3
+      mermaid:
+        specifier: ^11.17.2
+        version: 11.17.2
       pagefind:
         specifier: ^1.4.0
         version: 1.5.2

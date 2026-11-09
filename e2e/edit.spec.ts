@@ -118,6 +118,43 @@ test('the nav island returns each locale its own links', async ({
   for (const href of en) expect(href).not.toMatch(/^\/docs\/zh/);
 });
 
+test('mermaid diagrams survive a live edit', async ({ page }) => {
+  await page.goto('/admin/index.html#/~/docs/guides/diagrams');
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const diagrams = preview.locator('[data-mermaid-output] svg');
+  await expect(diagrams.first()).toBeVisible({ timeout: 30000 });
+  const total = await preview.locator('[data-mermaid]').count();
+  await expect(diagrams).toHaveCount(total);
+
+  const title = page.locator('input[name="title"]');
+  await expect(async () => {
+    await preview.locator('h1[data-tina-field]').click();
+    await expect(title).toBeFocused({ timeout: 2000 });
+  }).toPass();
+  // Runs after the page's own observer, so it sees what the browser will paint.
+  await preview.locator('body').evaluate((body) => {
+    const fewest = () =>
+      document.querySelectorAll('[data-mermaid-output] svg').length;
+    body.dataset.fewestDiagrams = String(fewest());
+    new MutationObserver(() => {
+      body.dataset.fewestDiagrams = String(
+        Math.min(Number(body.dataset.fewestDiagrams), fewest())
+      );
+    }).observe(body, { childList: true, subtree: true });
+  });
+  await title.press('End');
+  await title.pressSequentially(' Live');
+  await expect(preview.locator('h1[data-tina-field]')).toHaveText(
+    'Diagrams Live'
+  );
+  await expect(diagrams).toHaveCount(total);
+  await expect(preview.locator('body')).toHaveAttribute(
+    'data-fewest-diagrams',
+    String(total)
+  );
+});
+
 test('click-to-edit selects fields and typing updates the preview', async ({
   page,
   context,
