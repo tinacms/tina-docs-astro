@@ -3,6 +3,7 @@ import { getApiSchemas, docOf, getDoc } from '../../lib/data';
 import { endpointMarkdown } from '../../lib/api-markdown';
 import { endpointTitle } from '../../lib/api-schema';
 import { docToMarkdown } from '../../lib/markdown';
+import { locales } from '../../lib/locales';
 import { isSafeRelativePath, slugOf, slugOfUrl } from '../../lib/routes';
 import { apiPages, docPathsByLocale } from '../../lib/site';
 
@@ -26,7 +27,8 @@ export const GET: APIRoute = async ({ props }) => {
     ? `# ${endpointTitle(props.page.endpoint)}\n\n${endpointMarkdown(props.page.endpoint)}\n`
     : docToMarkdown(
         docOf((await getDoc('en', props.relativePath!)).data),
-        await getApiSchemas()
+        await getApiSchemas(),
+        `${locales['en'].dir}/${props.relativePath}`
       );
   return new Response(markdown, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },

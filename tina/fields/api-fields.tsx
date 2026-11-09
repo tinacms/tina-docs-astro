@@ -88,7 +88,12 @@ function useApiSchemas(): Loaded {
   return loaded;
 }
 
-const box = { display: 'grid', gap: 8 } as const;
+// `minmax(0, 1fr)` keeps long option text from widening the column past the panel.
+const box = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  gap: 8,
+} as const;
 const control = {
   width: '100%',
   padding: '6px 8px',
@@ -102,7 +107,14 @@ const warning = { color: '#b45309', fontSize: 13, margin: 0 } as const;
 const hint = { color: '#4b5563', fontSize: 13, margin: 0 } as const;
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+  <label
+    style={{
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gap: 4,
+      fontSize: 13,
+    }}
+  >
     {label}
     {children}
   </label>
@@ -171,7 +183,16 @@ const Labelled = ({
   input,
   children,
 }: FieldProps & { children: ReactNode }) => (
-  <div style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
+  <div
+    style={{
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gap: 6,
+      // Same inset as Tina's own fields, so the picker lines up with them.
+      padding: '0 8px',
+      marginBottom: 12,
+    }}
+  >
     {field.label !== false && (
       <span style={{ fontSize: 13, fontWeight: 600 }}>
         {String(field.label ?? input.name)}

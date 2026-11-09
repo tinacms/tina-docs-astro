@@ -48,7 +48,7 @@ export const apiPages = () => {
     const pages: EndpointPage[] = [];
     for (const key of localeKeys) {
       const nav = navOf((await getNav(key)).data);
-      const where = `Navigation ${locales[key].nav}`;
+      const where = `${locales[key].navDir}/${locales[key].nav}`;
       pages.push(
         ...planApiPages(key, apiGroupsOf(nav, where), schemas, docs, where)
       );

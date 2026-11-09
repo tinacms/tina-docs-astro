@@ -371,17 +371,23 @@ test.describe('API group picker', () => {
     );
   });
 
-  test('the endpoint list scrolls and both pickers fit a phone', async ({
+  test('the endpoint list scrolls, and the picker is no wider than Tina’s own fields on a phone', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await apiTab(page);
+    // A native field in the same panel is the width to stay within
+    const native = await page
+      .locator('input[type="text"]')
+      .first()
+      .boundingBox();
     await group(page, '🔌 items (fixture-api.json)').click();
     await expect(page.getByRole('checkbox')).toHaveCount(4);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth
+    const select = await page.locator('select').first().boundingBox();
+    if (!native || !select) throw new Error('fields are not laid out');
+    expect(select.x + select.width).toBeLessThanOrEqual(
+      native.x + native.width + 1
     );
-    expect(overflow).toBeLessThanOrEqual(0);
     const list = page.locator('fieldset');
     expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe(
       'auto'

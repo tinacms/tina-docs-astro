@@ -221,7 +221,13 @@ test.describe('endpoint pages and navigation', () => {
     endpoints: ids,
   });
   const plan = (groups: ReturnType<typeof group>[], docs: string[] = []) =>
-    planApiPages('en', groups, schemas, new Set(docs), 'Navigation n.json');
+    planApiPages(
+      'en',
+      groups,
+      schemas,
+      new Set(docs),
+      'content/navigation-bar/n.json'
+    );
 
   test('each listed (tag, id) gives one page at the tina-docs URL; repeats collapse', () => {
     const pages = plan([
@@ -275,7 +281,7 @@ test.describe('endpoint pages and navigation', () => {
     ];
     for (const [bad, pattern] of cases) {
       const message = errorOf(() => plan([bad]));
-      expect(message).toMatch(/^Navigation n\.json: /);
+      expect(message).toMatch(/^content\/navigation-bar\/n\.json: /);
       expect(message).toMatch(pattern);
     }
   });
@@ -297,7 +303,7 @@ test.describe('endpoint pages and navigation', () => {
         [{ schema: 'twin.json', tag: 't', endpoints: [] }],
         [twin],
         new Set(),
-        'Navigation n.json'
+        'content/navigation-bar/n.json'
       )
     );
     expect(message).toContain('GET:/a-b');
@@ -319,7 +325,7 @@ test.describe('endpoint pages and navigation', () => {
         [{ schema: 'odd.json', tag: '日本語', endpoints: [] }],
         [odd],
         new Set(),
-        'Navigation n.json'
+        'content/navigation-bar/n.json'
       )
     );
     expect(message).toContain('tag "日本語"');

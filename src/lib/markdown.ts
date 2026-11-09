@@ -214,7 +214,12 @@ function blocks(nodes: Node[]): string {
 }
 
 /** A docs page as Markdown, with every embed in plain-Markdown form. */
-export function docToMarkdown(doc: Doc, schemas: ApiSchema[] = []) {
-  assertApiEmbeds(doc.body, schemas, doc.title);
+/** `where` names the page in a reference error; the title is the fallback. */
+export function docToMarkdown(
+  doc: Doc,
+  schemas: ApiSchema[] = [],
+  where = doc.title
+) {
+  assertApiEmbeds(doc.body, schemas, where);
   return `# ${doc.title}\n\n${blocks(kids(withApiContext(doc.body, schemas, false)))}\n`;
 }
