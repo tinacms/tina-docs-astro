@@ -6,7 +6,7 @@ A documentation template on Astro with TinaCMS visual editing. The public site i
 
 ## Which template?
 
-Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the theme gallery or the full custom admin fields.
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js or the site-config colour fields.
 
 ## Quick start
 
@@ -28,7 +28,7 @@ Needs Node 22.23.4 or newer on 22, or Node 24. Astro sets the minimum and the Ti
 
 ### What the browser receives
 
-- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used).
+- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used). The admin-only devDependencies `@monaco-editor/loader` and `monaco-editor` (types only) are not part of the site; the public build ships no Monaco.
 - Pages with a Mermaid diagram load the Mermaid library in the browser (about 1.7 MB before compression). Other pages don't request it.
 - Pages with a `<TinaIsland>` carry a one-line inline script that imports `/admin/bridge.js` only when the page is inside the admin iframe. Outside the iframe it does nothing: no bridge request, no `data-tina-form` payload. So the HTML is not byte-identical to a Tina-free Astro page.
 
@@ -46,7 +46,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 
 ## Deploying
 
-- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and use Node 22 or 24.
+- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Docs URLs also answer `Accept: text/markdown` with Markdown (see Markdown URLs). Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and use Node 22 or 24.
 - **Node host**: without `VERCEL`, the build uses `@astrojs/node` and writes `dist/client` and `dist/server`. Run `node dist/server/entry.mjs`.
 - **Other static hosts**: serve `dist/client`.
 
@@ -65,7 +65,9 @@ A code block with the language `mermaid` renders as a diagram in the browser, us
 
 Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
 
-`Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
+On Vercel, a docs URL requested with `Accept: text/markdown` returns the page's Markdown, the same body as its `.md` URL; every other client gets HTML, and `/docs` responses carry `Vary: Accept`. The build adds header-conditional routes to `.vercel/output/config.json` (`src/lib/negotiation.ts`), and fails if the adapter's output shape changes. Limits: the match is on the header text, so q-values that reorder `text/markdown` and `text/html` are not honoured (`tina-docs` honours them); media types must be lowercase; and `/docs/r/<alias>/` with a trailing slash plus that header returns 404, because the adapter's redirect sources have no trailing slash.
+
+The Node adapter and other static hosts serve HTML only for those requests and keep the `.md` URLs.
 
 ## API reference
 
@@ -130,15 +132,16 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
 | `auto_generated` field on `docs` | Not ported | Endpoint pages are made at build time, so nothing marks them; a migrated page that still has the field indexes fine |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` and `apiTab` | Same `apiTab`, `documentSubMenu` and `groupOfApiReferences` template names, so a `tina-docs` navigation file loads unchanged |
-| `settings` collection | Kept, trimmed | Theme gallery, `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
+| `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
-| `seo-information` field | Kept | Plain string fields; character-count input dropped |
-| `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
+| `seo-information` field | Kept | Title and description have the `n/70` and `n/150` character counter (`text-input-with-count`) |
+| `image-metadata` fields | Kept | The shared `src`, `width`, `height`, `alt` group; the `image-with-metadata` field records width and height when you pick an image (SVGs are stored without dimensions) |
 | `API-schema` collection | Kept as `apiSchema` | Same file shape, so `content/apiSchema/*.json` copies across; a textarea replaces the file-upload field |
 | Embeds: accordion, accordionBlock, Callout, cardGrid, codeTabs, fileStructure, imageEmbed, recipe, scrollShowcase, typeDefinition, youtube | Kept | Astro components |
 | Embed: apiReference | Kept | An Astro component that renders static HTML; same `schemaFile` value format |
-| Field: `monaco-code-editor` | Dropped | Code fields use a textarea; Monaco is a React-only dependency |
-| Fields: `file-structure`, `file-upload`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Dropped | Replaced by default Tina inputs; they need React icon or UI libraries |
+| Field: `monaco-code-editor` | Ported | Code Tabs and Recipe code, loaded from the CDN only when a code field is on screen; a plain textarea on touch devices or if the CDN fails. Light theme, JavaScript highlighting for every language (as in tina-docs) |
+| Fields: `file-structure`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Ported | In `tina/admin-fields/`, admin only; icons are inline SVG |
+| Field: `file-upload` (OpenAPI JSON) | Ported, not wired | Component and parser are in `tina/admin-fields/`; the API Schema collection uses a plain textarea instead, with the build's own `parse()` as its validation |
 | Field: `api-reference-selector` | Kept as two admin-only pickers (`tina/fields/api-fields.tsx`) | Plain React and native controls; they read schemas with the admin's Tina client |
 | Routes: `process-api-docs`, `api-schema`, `list-api-schemas`, `get-tag-api-schema` | Replaced | Build-time pages and the admin's Tina client do their jobs; nothing writes files on save |
 | Routes: `export-md`, `exports` | Not ported | Next API routes |

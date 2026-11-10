@@ -1,0 +1,53 @@
+---
+title: Admin Fields
+---
+
+One of each embed that has a custom admin field. Not in the navigation.
+
+<codeTabs
+  tabs={[
+    { name: "First", language: "javascript", content: "const first = 1;" },
+    { name: "Second", language: "javascript", content: "const second = 2;" }
+  ]}
+  initialSelectedIndex={0}
+/>
+
+<recipe
+  title="Fixture recipe"
+  description="Code with real spaces"
+  code={"const a = 1;\nconst b = 2;"}
+  instruction={[
+    { header: "Declare", itemDescription: "Start", codeLineStart: 1, codeLineEnd: 1 }
+  ]}
+/>
+
+<imageEmbed
+  image={{ src: "/favicon.svg", alt: "Fixture image" }}
+  caption="Fixture image"
+/>
+
+<accordion
+  heading="Fixture accordion"
+  docText={<>
+    Accordion body.
+  </>}
+  image={{ src: "/favicon.svg", alt: "Accordion image" }}
+  fullWidth={true}
+/>
+
+<accordionBlock
+  fullWidth={true}
+  accordionItems={[
+    { heading: "One", docText: "Body one.\n", image: { src: "/favicon.svg", alt: "Item one" } },
+    { heading: "Two", docText: "Body two.\n", image: { src: "/favicon.svg", alt: "Item two" } }
+  ]}
+/>
+
+<fileStructure
+  fileStructure={[
+    { id: "1", name: "src", type: "folder", parentId: null },
+    { id: "2", name: "index.ts", type: "file", parentId: "1" },
+    { id: "3", name: "README.md", type: "file", parentId: null }
+  ]}
+  caption="Fixture tree"
+/>

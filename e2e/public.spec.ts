@@ -179,7 +179,7 @@ test('choosing a Copy menu item closes the menu and resets its state', async ({
   await expectClosed();
 });
 
-test('docs page ships no bridge request, form payload or React', async ({
+test('docs page ships no bridge request, form payload, React or Monaco', async ({
   page,
 }) => {
   const scripts: string[] = [];
@@ -195,6 +195,7 @@ test('docs page ships no bridge request, form payload or React', async ({
   expect(requests.some((url) => url.includes('/admin/bridge.js'))).toBe(false);
   expect(await page.locator('[data-tina-form]').count()).toBe(0);
   expect(scripts.some((source) => /react(-dom)?\b/i.test(source))).toBe(false);
+  expect(scripts.some((source) => /monaco/i.test(source))).toBe(false);
 });
 
 test('every shipped embed renders on the fixture page', async ({ page }) => {
@@ -289,7 +290,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(18);
+  expect(urls).toHaveLength(19);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -399,7 +400,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(19);
+  expect(pages).toHaveLength(20);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {

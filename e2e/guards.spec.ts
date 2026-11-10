@@ -1,10 +1,24 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { parseMDX } from '@tinacms/mdx';
 import { embedTemplates } from '../tina/templates/embeds';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { lazyField } from '../tina/admin-fields/lazy-field';
+import { parseSwaggerJson } from '../tina/admin-fields/swagger-parser';
 import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
+import {
+  type VercelRoute,
+  addNegotiationRoutes,
+  addNegotiationRoutesToFile,
+  markdownAcceptPattern,
+  negotiationRoutes,
+} from '../src/lib/negotiation';
 import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
 import {
@@ -235,6 +249,137 @@ test.describe('tables in Markdown output', () => {
   });
 });
 
+// Checks the generated routes against our model of Vercel's router (first
+// src+has match wins, `continue` routes only add headers, `has.value` anchored
+// with no flags), not Vercel itself. Live behaviour needs a deployment.
+const simulate = (routes: VercelRoute[], path: string, accept?: string) => {
+  const headers: Record<string, string> = {};
+  for (const r of routes) {
+    if (!r.src || !new RegExp(r.src).test(path)) continue;
+    if (
+      r.has &&
+      !r.has.every((h) => new RegExp(`^(?:${h.value})$`).test(accept ?? ''))
+    )
+      continue;
+    if (r.continue) {
+      Object.assign(headers, r.headers);
+      continue;
+    }
+    return { dest: path.replace(new RegExp(r.src), r.dest ?? ''), headers };
+  }
+  return { dest: undefined, headers };
+};
+
+test.describe('Accept: text/markdown routes', () => {
+  const routes = negotiationRoutes();
+  const md = 'text/markdown';
+  const dest = (path: string, accept = md) =>
+    simulate(routes, path, accept).dest;
+
+  test('docs URLs map to their .md twin', () => {
+    expect(dest('/docs')).toBe('/docs/index.md');
+    expect(dest('/docs/')).toBe('/docs/index.md');
+    expect(dest('/docs/zh')).toBe('/docs/zh/index.md');
+    expect(dest('/docs/zh/')).toBe('/docs/zh/index.md');
+    expect(dest('/docs/a/b')).toBe('/docs/a/b.md');
+    expect(dest('/docs/a/b/')).toBe('/docs/a/b.md');
+    expect(dest('/docs/zh/a')).toBe('/docs/zh/a.md');
+    expect(dest('/docs/zh-guide')).toBe('/docs/zh-guide.md');
+  });
+
+  test('files and other paths are never rewritten', () => {
+    for (const p of [
+      '/docs/a.md',
+      '/docs/a/file.png',
+      '/other',
+      '/docsx',
+      '/docs-old',
+    ]) {
+      expect(dest(p)).toBeUndefined();
+    }
+  });
+
+  test('only a markdown-preferring Accept header rewrites', () => {
+    const yes = [
+      'text/markdown',
+      'text/markdown, text/html, */*',
+      'text/markdown, */*',
+      'text/markdown; charset=utf-8',
+      'text/plain, text/markdown',
+    ];
+    const no = [
+      'text/html, text/markdown',
+      '*/*',
+      'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+      'text/markdown;q=0, */*',
+      'application/json',
+      '',
+      'Text/Markdown',
+    ];
+    for (const a of yes) {
+      expect(dest('/docs/a', a), a).toBe('/docs/a.md');
+      expect(new RegExp(markdownAcceptPattern).test(a), `as-is ${a}`).toBe(
+        true
+      );
+    }
+    for (const a of no) {
+      expect(dest('/docs/a', a), a).toBeUndefined();
+      expect(new RegExp(markdownAcceptPattern).test(a), `as-is ${a}`).toBe(
+        false
+      );
+    }
+  });
+
+  test('Vary: Accept covers /docs and below, not siblings', () => {
+    const vary = (p: string) => simulate(routes, p, 'text/html').headers.Vary;
+    for (const p of ['/docs', '/docs/a', '/docs/a.md', '/docs/zh/a']) {
+      expect(vary(p), p).toBe('Accept');
+    }
+    for (const p of ['/other', '/docsx']) expect(vary(p), p).toBeUndefined();
+  });
+
+  test('a new locale gets its index route', () => {
+    const extra = negotiationRoutes({
+      en: { prefix: '/docs' },
+      fr: { prefix: '/docs/fr' },
+    });
+    expect(simulate(extra, '/docs/fr', md).dest).toBe('/docs/fr/index.md');
+  });
+});
+
+test.describe('config.json transform', () => {
+  const adapter = [
+    { src: '^/docs/r/deploy$', status: 302 },
+    { src: '^/_astro/.*$', continue: true },
+    { handle: 'filesystem' },
+    { src: '^/.*$', dest: '/404.html', status: 404 },
+  ];
+  const text = JSON.stringify({ version: 3, routes: adapter });
+
+  test('inserts before filesystem, keeps adapter routes, is idempotent', () => {
+    const once = addNegotiationRoutes(text);
+    const routes = JSON.parse(once).routes as VercelRoute[];
+    const fs = routes.findIndex((r) => r.handle === 'filesystem');
+    expect(routes.slice(0, 2)).toEqual(adapter.slice(0, 2));
+    expect(routes.slice(2, fs)).toEqual(negotiationRoutes());
+    expect(routes.slice(fs)).toEqual(adapter.slice(2));
+    expect(addNegotiationRoutes(once)).toBe(once);
+  });
+
+  test('bad input throws and leaves the file unchanged', () => {
+    expect(() => addNegotiationRoutes('{nope')).toThrow('not valid JSON');
+    expect(() => addNegotiationRoutes('{"routes":[]}')).toThrow('filesystem');
+    const dir = mkdtempSync(join(tmpdir(), 'neg-'));
+    expect(() => addNegotiationRoutesToFile(join(dir, 'missing.json'))).toThrow(
+      'not found'
+    );
+    const file = join(dir, 'config.json');
+    writeFileSync(file, '{"routes":[]}');
+    expect(() => addNegotiationRoutesToFile(file)).toThrow('filesystem');
+    expect(readFileSync(file, 'utf8')).toBe('{"routes":[]}');
+  });
+});
+
 const TOKEN = 'ghp_secret_token_value';
 const base = { GITHUB_TOKEN: TOKEN, GITHUB_OWNER: 'o', GITHUB_REPO: 'r' };
 const api = 'https://api.github.com/repos/o/r/commits';
@@ -450,4 +595,56 @@ test.describe('last updated from GitHub', () => {
       'Last updated 6 Sep 2026'
     );
   });
+});
+
+test.describe('OpenAPI JSON parser', () => {
+  test('lists one endpoint per path and method with the API info', () => {
+    const result = parseSwaggerJson(
+      JSON.stringify({
+        info: { title: 'Pets', version: '1.0.0' },
+        paths: {
+          '/pets': {
+            get: { summary: 'List pets', tags: ['pets'] },
+            post: { operationId: 'createPet' },
+          },
+          '/pets/{id}': { delete: {} },
+        },
+      })
+    );
+    expect(result.error).toBeNull();
+    expect(result.info).toEqual({ title: 'Pets', version: '1.0.0' });
+    expect(result.endpoints.map((e) => `${e.method} ${e.path}`)).toEqual([
+      'GET /pets',
+      'POST /pets',
+      'DELETE /pets/{id}',
+    ]);
+    expect(result.endpoints[0]).toMatchObject({
+      summary: 'List pets',
+      description: '',
+      tags: ['pets'],
+      parameters: [],
+    });
+    expect(result.endpoints[1].operationId).toBe('createPet');
+  });
+
+  test('reports a document without paths', () => {
+    const result = parseSwaggerJson('{"info":{"title":"x"}}');
+    expect(result.endpoints).toEqual([]);
+    expect(result.error).toBe('Invalid Swagger JSON: Missing paths object');
+  });
+
+  test('returns an error for invalid JSON instead of throwing', () => {
+    const result = parseSwaggerJson('{not json');
+    expect(result.endpoints).toEqual([]);
+    expect(result.error).toBeTruthy();
+  });
+});
+
+test('a lazy field shows its label and a loading line until the module loads', () => {
+  const Field = lazyField(() => new Promise(() => {}));
+  const html = renderToString(
+    createElement(Field, { field: { label: 'Code' } } as never)
+  );
+  expect(html).toContain('Code');
+  expect(html).toContain('Loading…');
 });

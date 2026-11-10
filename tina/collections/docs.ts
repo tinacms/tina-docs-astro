@@ -1,4 +1,5 @@
 import type { Collection, Template, TinaField } from 'tinacms';
+import { SeoDescriptionField, SeoTitleField } from '../admin-fields';
 import { embedTemplates } from '../templates/embeds';
 
 const seoField: TinaField = {
@@ -12,6 +13,7 @@ const seoField: TinaField = {
       type: 'string',
       description: 'Recommended limit of 70 characters',
       ui: {
+        component: SeoTitleField,
         validate: (value: string | undefined) =>
           value && value.length > 70
             ? 'Title should be 70 characters or less'
@@ -23,7 +25,7 @@ const seoField: TinaField = {
       label: 'Meta - Description',
       type: 'string',
       description: 'Recommended limit of 150 characters',
-      ui: { component: 'textarea' },
+      ui: { component: SeoDescriptionField },
     },
     {
       name: 'canonicalUrl',

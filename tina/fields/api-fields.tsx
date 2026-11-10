@@ -328,6 +328,10 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
               if (next.length) setValue(input, formatApiGroup(file, tag, next));
             };
             const isLast = (id: string) => current.length === 1 && ticked(id);
+            const lockedWhy =
+              'A group needs at least one endpoint: tick another first';
+            const locked = current.length === 1;
+            const staleLocked = locked && missing.length === 1;
             return (
               <>
                 <SchemaSelect
@@ -413,6 +417,7 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
                           type='checkbox'
                           checked={ticked(e.id)}
                           disabled={isLast(e.id)}
+                          title={isLast(e.id) ? lockedWhy : undefined}
                           onChange={(event) =>
                             toggle(e.id, event.target.checked)
                           }
@@ -437,6 +442,7 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
                           type='checkbox'
                           checked
                           disabled={isLast(id)}
+                          title={isLast(id) ? lockedWhy : undefined}
                           onChange={() => toggle(id, false)}
                         />
                         <span style={{ overflowWrap: 'anywhere' }}>
@@ -446,10 +452,14 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
                     ))}
                   </fieldset>
                 )}
+                {schema && tag && locked && <p style={hint}>{lockedWhy}.</p>}
                 {missing.length > 0 && !missingTag && (
                   <p role='alert' style={warning}>
                     {missing.join(', ')} {missing.length > 1 ? 'are' : 'is'} not
-                    in {file} with the tag {tag}. Untick to remove.
+                    in {file} with the tag {tag}.{' '}
+                    {staleLocked
+                      ? 'Tick another endpoint, then untick it to remove.'
+                      : 'Untick to remove.'}
                   </p>
                 )}
               </>

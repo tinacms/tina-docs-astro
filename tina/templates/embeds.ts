@@ -1,4 +1,10 @@
 import type { Template, TinaField } from 'tinacms';
+import {
+  FileStructureField,
+  ImageWithMetadataField,
+  MonacoCodeField,
+} from '../admin-fields';
+import { codeFormat, codeParse } from '../admin-fields/code-format';
 import type { FieldComponent } from '../fields/types';
 
 const emptyParagraph = {
@@ -7,6 +13,9 @@ const emptyParagraph = {
     { type: 'p', children: [{ type: 'text', text: 'Default Text. Edit me!' }] },
   ],
 };
+
+// The image object's `width`/`height` are filled in by the image field.
+const imageUi = { component: ImageWithMetadataField };
 
 const imageFields: TinaField[] = [
   { name: 'src', label: 'Image', type: 'image' },
@@ -28,7 +37,13 @@ const imageFields: TinaField[] = [
 const accordionItemFields: TinaField[] = [
   { name: 'heading', label: 'Heading', type: 'string' },
   { name: 'docText', label: 'Body Text', type: 'rich-text', isBody: true },
-  { name: 'image', label: 'Image', type: 'object', fields: imageFields },
+  {
+    name: 'image',
+    label: 'Image',
+    type: 'object',
+    fields: imageFields,
+    ui: imageUi,
+  },
 ];
 
 const accordion: Template = {
@@ -161,7 +176,11 @@ const codeTabs: Template = {
           name: 'content',
           label: 'Content',
           type: 'string',
-          ui: { component: 'textarea' },
+          ui: {
+            component: MonacoCodeField,
+            format: codeFormat,
+            parse: codeParse,
+          },
         },
       ],
     },
@@ -184,7 +203,7 @@ const fileStructure: Template = {
       label: 'File Structure',
       type: 'object',
       list: true,
-      ui: { itemProps: (item) => ({ label: item?.name ?? 'Entry' }) },
+      ui: { component: FileStructureField },
       fields: [
         { name: 'id', label: 'ID', type: 'string' },
         { name: 'name', label: 'Name', type: 'string' },
@@ -205,7 +224,13 @@ const imageEmbed: Template = {
   name: 'imageEmbed',
   label: 'Image',
   fields: [
-    { name: 'image', label: 'Image', type: 'object', fields: imageFields },
+    {
+      name: 'image',
+      label: 'Image',
+      type: 'object',
+      fields: imageFields,
+      ui: imageUi,
+    },
     {
       name: 'caption',
       label: 'Caption',
@@ -230,7 +255,7 @@ const recipe: Template = {
       name: 'code',
       label: 'Code',
       type: 'string',
-      ui: { component: 'textarea' },
+      ui: { component: MonacoCodeField, format: codeFormat, parse: codeParse },
     },
     {
       name: 'instruction',
