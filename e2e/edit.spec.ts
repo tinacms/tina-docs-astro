@@ -2090,3 +2090,8 @@ test.describe('custom admin fields', () => {
     await context.close();
   });
 });
+
+test('throwaway: deliberately failing test', async ({ page }) => {
+  await page.goto('/docs');
+  expect(1).toBe(2);
+});
