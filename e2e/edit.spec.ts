@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import {
+  type Locator,
+  type Page,
+  type Request,
+  expect,
+  test,
+} from '@playwright/test';
 
 // Fail a navigation test on any page error or console.error
 const failOnErrors = (page: Page, ignoreUrl?: RegExp) => {
@@ -227,23 +233,38 @@ test('click-to-edit selects fields and typing updates the preview', async ({
 const content = (path: string) =>
   join(process.cwd(), 'e2e/fixtures/site/content', path);
 
-/** Changes a fixture file for one test and always puts it back. */
+/**
+ * Writes a file's own bytes back. On CI Tina's watcher sometimes misses a
+ * write that lands soon after another, so a second write makes it re-index.
+ */
+const nudge = (file: string) => writeFileSync(file, readFileSync(file));
+
+/**
+ * Changes a fixture file for one test and always puts it back, then nudges so
+ * Tina indexes the restore before the next test reads it. `run` gets a nudge
+ * for the edited file: call it inside a reload-until-shown loop, because Tina
+ * can miss the edit itself.
+ */
 const withEdited = async (
   path: string,
   edit: (text: string) => string,
-  run: () => Promise<void>
+  run: (nudgeEdit: () => void) => Promise<void>
 ) => {
   const file = content(path);
   const original = readFileSync(file, 'utf8');
   writeFileSync(file, edit(original));
   try {
-    await run();
+    await run(() => nudge(file));
   } finally {
     writeFileSync(file, original);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    nudge(file);
   }
 };
 
 const apiTab = async (page: Page) => {
+  // A hash-only navigation would keep the form that is already open
+  await page.goto('about:blank');
   await page.goto(enNav);
   await enterEditMode(page);
   await page.getByText('API Tab', { exact: true }).first().click();
@@ -480,10 +501,16 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text.replace('GET:/items/{itemId}', 'GET:/gone'),
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
-        await expect(page.getByRole('alert')).toContainText('GET:/gone');
+      async (nudgeEdit) => {
+        // Reload until Tina shows the edit
+        await expect(async () => {
+          nudgeEdit();
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click();
+          await expect(page.getByRole('alert')).toContainText('GET:/gone', {
+            timeout: 4000,
+          });
+        }).toPass();
         // Kept, and shown as a ticked "missing" entry the editor can remove
         await expect(page.getByLabel('GET:/gone (missing)')).toBeChecked();
         await page.getByRole('button', { name: 'API Tab' }).click();
@@ -756,11 +783,17 @@ test.describe('API picker states', () => {
     await withEdited(
       'apiSchema/fixture-api.json',
       (text) => text.replace('List items', longSummary),
-      async () => {
+      async (nudgeEdit) => {
         await page.setViewportSize({ width: 390, height: 800 });
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
-        await expect(page.getByText(longSummary)).toBeVisible();
+        // Reload until Tina shows the edit
+        await expect(async () => {
+          nudgeEdit();
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click();
+          await expect(page.getByText(longSummary)).toBeVisible({
+            timeout: 4000,
+          });
+        }).toPass();
         expect(await overflows(page.locator('fieldset'))).toBe(false);
         expect(
           await overflows(page.getByText(/Pick a schema, then a tag/))
@@ -775,11 +808,16 @@ test.describe('API picker states', () => {
     await withEdited(
       embedPath,
       (text) => text.replace('schemaFile=""', 'schemaFile="fixture-api.json"'),
-      async () => {
+      async (nudgeEdit) => {
         // The embed form opens from the editor, so open it wide, then shrink.
+        // Reload until Tina shows the edit.
         await expect(async () => {
+          nudgeEdit();
+          await page.goto('about:blank');
           await openEmbedPicker(page, 'api-documentation/empty');
-          await expect(page.getByText(/An API Schema file/)).toBeVisible();
+          await expect(page.getByText(/An API Schema file/)).toBeVisible({
+            timeout: 4000,
+          });
         }).toPass();
         await page.setViewportSize({ width: 390, height: 800 });
         expect(await overflows(page.getByText(/An API Schema file/))).toBe(
@@ -880,12 +918,6 @@ const adminFieldsUrl =
 const settingsUrl = '/admin/index.html#/collections/edit/settings/config';
 const monacoCdn = /cdn\.jsdelivr\.net\/npm\/monaco-editor/;
 
-/**
- * Writes a file's own bytes back. On CI Tina's watcher sometimes misses a
- * write that lands soon after another, so a second write makes it re-index.
- */
-const nudge = (file: string) => fs.writeFileSync(file, fs.readFileSync(file));
-
 /** Runs `body`, then puts the file back exactly as it was. */
 const restoring = async (file: string, body: () => Promise<void>) => {
   const original = fs.readFileSync(file);
@@ -905,6 +937,14 @@ const restoring = async (file: string, body: () => Promise<void>) => {
  */
 const save = async (page: Page, file: string, until?: string) => {
   const before = fs.readFileSync(file, 'utf8');
+  // The file changes before Tina's request finishes; leaving the page in
+  // between aborts it ("Failed to fetch"), so wait for the POSTs to settle.
+  const inflight = new Set<Request>();
+  const started = (r: Request) => r.method() === 'POST' && inflight.add(r);
+  const ended = (r: Request) => inflight.delete(r);
+  page.on('request', started);
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect
     .poll(
@@ -916,8 +956,56 @@ const save = async (page: Page, file: string, until?: string) => {
       { timeout: 15000 }
     )
     .toBe(true);
+  await expect.poll(() => inflight.size).toBe(0);
+  page.off('request', started);
+  page.off('requestfinished', ended);
+  page.off('requestfailed', ended);
   return fs.readFileSync(file, 'utf8');
 };
+
+/** The first Monaco editor, with a failure message that names the CDN when it never loads. */
+const monacoEditor = async (page: Page) => {
+  const editor = page.locator('.monaco-editor').first();
+  await expect(
+    editor,
+    'Monaco did not load: the code field fell back to a textarea. Is cdn.jsdelivr.net reachable?'
+  ).toBeVisible({ timeout: 30000 });
+  return editor;
+};
+
+type MonacoWindow = typeof globalThis & {
+  monaco: {
+    editor: {
+      getEditors: () => {
+        getValue: () => string;
+        focus: () => void;
+        setPosition: (position: unknown) => void;
+        getModel: () => {
+          getFullModelRange: () => { getEndPosition: () => unknown };
+        } | null;
+      }[];
+    };
+  };
+};
+
+const editorText = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as MonacoWindow).monaco.editor
+      .getEditors()[0]
+      ?.getValue()
+  );
+
+/** Focuses the first editor with the cursor after its last character. */
+const focusEditorEnd = (page: Page) =>
+  page.evaluate(() => {
+    const editor = (
+      window as unknown as MonacoWindow
+    ).monaco.editor.getEditors()[0];
+    const end = editor?.getModel()?.getFullModelRange().getEndPosition();
+    if (!editor || !end) throw new Error('no Monaco editor model');
+    editor.setPosition(end);
+    editor.focus();
+  });
 
 /** Opens the admin-fields page and one of its embeds from the body field. */
 const openEmbed = async (page: Page, embed: string) => {
@@ -1124,8 +1212,18 @@ test.describe('custom admin fields', () => {
           permanent: true,
         });
         fs.writeFileSync(settingsFile, JSON.stringify(config, null, 2));
-        await page.goto(settingsUrl);
-        await maybeEnterEditMode(page);
+        // Reload until Tina shows the new redirect
+        await expect(async () => {
+          nudge(settingsFile);
+          await page.goto('about:blank');
+          await page.goto(settingsUrl);
+          await maybeEnterEditMode(page);
+          await expect(
+            page.getByText(longSource.slice(1), { exact: true })
+          ).toBeVisible({
+            timeout: 4000,
+          });
+        }).toPass();
         await expect(
           page.getByRole('radiogroup', { name: 'Theme' })
         ).toBeVisible();
@@ -1316,15 +1414,17 @@ test.describe('custom admin fields', () => {
           .last()
           .click();
 
-        const editor = page.locator('.monaco-editor').first();
-        await expect(editor).toBeVisible({ timeout: 30000 });
+        const editor = await monacoEditor(page);
         await expect(editor).toContainText('const a = 1;');
         await expect(page.getByText('�')).toHaveCount(0);
 
-        await editor.click();
-        await page.keyboard.press('Control+End');
+        // Cursor to the end through the editor, not a key chord, then type
+        const before = await editorText(page);
+        await focusEditorEnd(page);
         await page.keyboard.type('\nconst d = 4;');
-        await expect(editor).toContainText('const d = 4;');
+        await expect
+          .poll(() => editorText(page), { message: 'typed text in the editor' })
+          .toBe(`${before}\nconst d = 4;`);
         const file = await save(page, adminFieldsDoc, stored('const d = 4;'));
         expect(file).toContain(stored('const d = 4;'));
         expect(loaders).toHaveLength(1);
@@ -1338,6 +1438,36 @@ test.describe('custom admin fields', () => {
           expect(text).toContain('const d = 4;');
           expect(text).not.toContain('�');
         }).toPass({ timeout: 30000 });
+      });
+      expect(errors).toEqual([]);
+    });
+
+    test('fast typing under a slow CPU keeps its order', async ({ page }) => {
+      const errors = failOnErrors(page);
+      await restoring(adminFieldsDoc, async () => {
+        await page.goto(adminFieldsUrl);
+        await maybeEnterEditMode(page);
+        await page
+          .getByText('Code Accordion (Recipe)', { exact: true })
+          .last()
+          .click();
+        await monacoEditor(page);
+        const before = await editorText(page);
+        await focusEditorEnd(page);
+
+        // A slow main thread makes the form's value lag the editor by renders;
+        // with no delay between keys the editor was reset to older text.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+        const typed = '\nconst fast = 12345678;';
+        await page.keyboard.type(typed, { delay: 0 });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+        await expect
+          .poll(() => editorText(page), { message: 'typed text in the editor' })
+          .toBe(`${before}${typed}`);
+        // The form kept it too: it saves
+        await save(page, adminFieldsDoc, stored('const fast = 12345678;'));
       });
       expect(errors).toEqual([]);
     });

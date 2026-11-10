@@ -40,6 +40,10 @@ export default defineConfig({
       command:
         'GITHUB_TOKEN= E2E_CONTENT_ROOT=e2e/fixtures/site tinacms dev --datalayer-port 9412 --port 4412 -c "astro dev --port 4413"',
       url: 'http://localhost:4413/docs',
+      // On CI, put the dev-server and Tina output (reindex, restart, optimise)
+      // in the log so a failed run can be explained.
+      stdout: process.env.CI ? 'pipe' : 'ignore',
+      stderr: 'pipe',
       reuseExistingServer: !process.env.CI,
       timeout: 180000,
     },

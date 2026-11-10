@@ -61,6 +61,13 @@ export default wrapFieldsWithMeta(({ input, field }) => {
   // Latest value for the editor, which is created after an async load
   const valueRef = useRef(value);
   valueRef.current = value;
+  // The text the editor and the form last agreed on. Replaying it into the
+  // editor (a form reset) must not be written back to the form.
+  const syncedRef = useRef(value);
+  // Texts the editor has sent to the form that the form has not echoed back.
+  // `value` lags typing by a render, so an echo of older text is not an outside
+  // change and must not reset the editor.
+  const pendingRef = useRef<string[]>([]);
 
   // Mount Monaco on desktop. The editor needs the container, so the container
   // renders in every mode that can still become the editor.
@@ -78,6 +85,7 @@ export default wrapFieldsWithMeta(({ input, field }) => {
           noSemanticValidation: true,
           noSyntaxValidation: true,
         });
+        syncedRef.current = valueRef.current;
         editor = monaco.editor.create(container, {
           value: valueRef.current,
           language: 'javascript',
@@ -107,9 +115,10 @@ export default wrapFieldsWithMeta(({ input, field }) => {
           // A reset replays the field value into the editor; writing it back
           // would parse stored real spaces and mark the form dirty.
           const text = editor?.getValue();
-          if (text !== undefined && text !== valueRef.current) {
+          if (text !== undefined && text !== syncedRef.current) {
+            syncedRef.current = text;
+            pendingRef.current.push(text);
             onChangeRef.current(text);
-            valueRef.current = text;
           }
         });
         resize();
@@ -127,11 +136,20 @@ export default wrapFieldsWithMeta(({ input, field }) => {
     };
   }, []);
 
-  // Form reset or other outside change: replace the model only when it
-  // differs, so typing never loops.
+  // Form reset or other outside change: replace the model, but never for an
+  // echo of text the editor sent itself, or typing is undone mid-keystroke.
   useEffect(() => {
+    const echo = pendingRef.current.indexOf(value);
+    if (echo !== -1) {
+      pendingRef.current.splice(0, echo + 1);
+      return;
+    }
+    pendingRef.current = [];
     const editor = editorRef.current;
-    if (editor && editor.getValue() !== value) editor.setValue(value);
+    if (editor && editor.getValue() !== value) {
+      syncedRef.current = value;
+      editor.setValue(value);
+    }
   }, [value]);
 
   if (mode === 'textarea') {
