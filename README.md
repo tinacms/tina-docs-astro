@@ -6,7 +6,7 @@ A documentation template on Astro with TinaCMS visual editing. The public site i
 
 ## Which template?
 
-Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the API reference embed, the theme gallery or the full custom admin fields.
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the API reference embed or the site-config colour fields.
 
 ## Quick start
 
@@ -28,7 +28,7 @@ Needs Node 22.23.4 or newer on 22, or Node 24. Astro sets the minimum and the Ti
 
 ### What the browser receives
 
-- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used).
+- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used). The admin-only devDependencies `@monaco-editor/loader` and `monaco-editor` (types only) are not part of the site; the public build ships no Monaco.
 - Pages with a Mermaid diagram load the Mermaid library in the browser (about 1.7 MB before compression). Other pages don't request it.
 - Pages with a `<TinaIsland>` carry a one-line inline script that imports `/admin/bridge.js` only when the page is inside the admin iframe. Outside the iframe it does nothing: no bridge request, no `data-tina-form` payload. So the HTML is not byte-identical to a Tina-free Astro page.
 
@@ -119,15 +119,16 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
 | `auto_generated` field on `docs` | Not ported | Marks API-generated pages, which need the API-schema collection; nothing here reads it |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
-| `settings` collection | Kept, trimmed | Theme gallery, `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
+| `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
-| `seo-information` field | Kept | Plain string fields; character-count input dropped |
-| `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
+| `seo-information` field | Kept | Title and description have the `n/70` and `n/150` character counter (`text-input-with-count`) |
+| `image-metadata` fields | Kept | The shared `src`, `width`, `height`, `alt` group; the `image-with-metadata` field records width and height when you pick an image (SVGs are stored without dimensions) |
 | `API-schema` collection | Deferred | Needs Next API routes |
 | Embeds: accordion, accordionBlock, Callout, cardGrid, codeTabs, fileStructure, imageEmbed, recipe, scrollShowcase, typeDefinition, youtube | Kept | Astro components |
 | Embed: apiReference | Deferred | Needs the API-schema collection |
-| Field: `monaco-code-editor` | Dropped | Code fields use a textarea; Monaco is a React-only dependency |
-| Fields: `file-structure`, `file-upload`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Dropped | Replaced by default Tina inputs; they need React icon or UI libraries |
+| Field: `monaco-code-editor` | Ported | Code Tabs and Recipe code, loaded from the CDN only when a code field is on screen; a plain textarea on touch devices or if the CDN fails. Light theme, JavaScript highlighting for every language (as in tina-docs) |
+| Fields: `file-structure`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Ported | In `tina/admin-fields/`, admin only; icons are inline SVG |
+| Field: `file-upload` (OpenAPI JSON) | Ported, not wired | Component and parser are in `tina/admin-fields/`; the API-schema collection (#33) sets it as its field's component |
 | Field: `api-reference-selector` | Deferred | Imports Next app code |
 | Routes: `process-api-docs`, `export-md`, `exports` | Not ported | Next API routes |
 | `alias`, `previous`, `next` fields, locale collections | Additions | Exist in `tinacms/docs`, not `tina-docs` |

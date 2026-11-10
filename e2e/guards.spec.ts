@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { parseMDX } from '@tinacms/mdx';
 import { embedTemplates } from '../tina/templates/embeds';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { lazyField } from '../tina/admin-fields/lazy-field';
+import { parseSwaggerJson } from '../tina/admin-fields/swagger-parser';
 import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
@@ -591,4 +595,56 @@ test.describe('last updated from GitHub', () => {
       'Last updated 6 Sep 2026'
     );
   });
+});
+
+test.describe('OpenAPI JSON parser', () => {
+  test('lists one endpoint per path and method with the API info', () => {
+    const result = parseSwaggerJson(
+      JSON.stringify({
+        info: { title: 'Pets', version: '1.0.0' },
+        paths: {
+          '/pets': {
+            get: { summary: 'List pets', tags: ['pets'] },
+            post: { operationId: 'createPet' },
+          },
+          '/pets/{id}': { delete: {} },
+        },
+      })
+    );
+    expect(result.error).toBeNull();
+    expect(result.info).toEqual({ title: 'Pets', version: '1.0.0' });
+    expect(result.endpoints.map((e) => `${e.method} ${e.path}`)).toEqual([
+      'GET /pets',
+      'POST /pets',
+      'DELETE /pets/{id}',
+    ]);
+    expect(result.endpoints[0]).toMatchObject({
+      summary: 'List pets',
+      description: '',
+      tags: ['pets'],
+      parameters: [],
+    });
+    expect(result.endpoints[1].operationId).toBe('createPet');
+  });
+
+  test('reports a document without paths', () => {
+    const result = parseSwaggerJson('{"info":{"title":"x"}}');
+    expect(result.endpoints).toEqual([]);
+    expect(result.error).toBe('Invalid Swagger JSON: Missing paths object');
+  });
+
+  test('returns an error for invalid JSON instead of throwing', () => {
+    const result = parseSwaggerJson('{not json');
+    expect(result.endpoints).toEqual([]);
+    expect(result.error).toBeTruthy();
+  });
+});
+
+test('a lazy field shows its label and a loading line until the module loads', () => {
+  const Field = lazyField(() => new Promise(() => {}));
+  const html = renderToString(
+    createElement(Field, { field: { label: 'Code' } } as never)
+  );
+  expect(html).toContain('Code');
+  expect(html).toContain('Loading…');
 });
