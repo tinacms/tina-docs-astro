@@ -2407,6 +2407,91 @@ test.describe('colour scheme', () => {
     });
   });
 
+  test('a hand-edited bad colour blocks Save inside its group, and is kept (and ignored by the page) when the editor saves another setting', async ({
+    page,
+  }) => {
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    const crumb = (name: string) =>
+      page
+        .getByRole('navigation', { name: 'breadcrumb' })
+        .getByRole('button', { name, exact: true });
+    await restoring(settingsFile, async () => {
+      const cases: {
+        scheme: object;
+        groups: string[];
+        // Changes another setting in the same group
+        change?: () => Promise<void>;
+        read: (saved: any) => unknown;
+        bad: string;
+      }[] = [
+        {
+          scheme: { siteColors: { primaryStart: 'not-a-colour' } },
+          groups: ['Site Colours'],
+          change: async () => {
+            await field(page, 'Primary gradient end').click();
+            await page
+              .getByRole('button', { name: 'Select color #D0021B' })
+              .click();
+          },
+          read: (saved) => saved.colorScheme.siteColors.primaryStart,
+          bad: 'not-a-colour',
+        },
+        {
+          scheme: { customColorToggle: { colorValue: '#abcd' } },
+          groups: ['Page Background'],
+          change: async () => {
+            await page
+              .getByText('Use the theme background', { exact: true })
+              .click();
+          },
+          read: (saved) => saved.colorScheme.customColorToggle.colorValue,
+          bad: '#abcd',
+        },
+        {
+          scheme: { leftSidebarBackground: 'rgb(0,0,0)' },
+          groups: [],
+          read: (saved) => saved.colorScheme.leftSidebarBackground,
+          bad: 'rgb(0,0,0)',
+        },
+      ];
+      for (const { scheme, groups, change, read, bad } of cases) {
+        const title = withScheme(scheme);
+        await openSettings(page, title);
+        // The form opens, and the editor can open the group that holds the bad field
+        await openGroup(page, ...groups);
+        await expect(page.getByText(errorText)).toBeVisible();
+        if (change) {
+          await change();
+          await expect(page.getByText(errorText)).toBeVisible();
+          await expect(saveButton).toBeDisabled();
+        }
+
+        // Leave without fixing it, then change another setting
+        for (const name of [
+          ...groups.slice(0, 1).map(() => 'Colour Scheme'),
+          'config',
+        ]) {
+          await crumb(name).click();
+        }
+        await page.locator('input[name="title"]').fill(`${title} edited`);
+        await expect(saveButton).toBeEnabled();
+        const saved = JSON.parse(await save(page, settingsFile, 'edited'));
+        expect(saved.title).toBe(`${title} edited`);
+        expect(read(saved)).toBe(bad);
+
+        // The page still ignores the bad value
+        await expect
+          .poll(async () => {
+            const raw = await (await page.request.get(docPage)).text();
+            return raw.includes(`content="${title} edited"`)
+              ? raw.includes('data-site-colors') || raw.includes(bad)
+              : 'stale';
+          })
+          .toBe(false);
+      }
+    });
+  });
+
   test('clearing a colour in the form saves without an error and the page returns to the theme colour', async ({
     page,
   }) => {
