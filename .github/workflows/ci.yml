@@ -34,6 +34,14 @@ jobs:
       - run: pnpm exec playwright test --project=public --project=guards
         env:
           E2E_TARGET: public
+      # After Playwright, because this rebuild overwrites the dist it serves.
+      - name: SITE_URL reaches canonical, og:image and sitemap
+        run: |
+          pnpm build:e2e
+          node scripts/check-site-url.mjs dist/client https://docs.example.test
+        env:
+          CI: 'true'
+          SITE_URL: https://docs.example.test
 
   edit-mode:
     runs-on: ubuntu-latest

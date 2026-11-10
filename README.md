@@ -49,6 +49,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 - **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Docs URLs also answer `Accept: text/markdown` with Markdown (see Markdown URLs). Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and use Node 22 or 24.
 - **Node host**: without `VERCEL`, the build uses `@astrojs/node` and writes `dist/client` and `dist/server`. Run `node dist/server/entry.mjs`.
 - **Other static hosts**: serve `dist/client`.
+- **Site URL**: set `SITE_URL` to the public origin, with `https://` and no path (`https://docs.example.com`). It overrides the settings `siteUrl` for the sitemap, canonical links and OG image URLs; without it the settings `siteUrl` (shipped as `http://localhost:4321`) is used. A value Astro rejects, such as one with no scheme, fails the build. `SITE_URL` applies to every build it is set on: Vercel previews will advertise the production canonical, and a shell export affects local dev. A per-page canonical URL set in the SEO fields always wins.
 
 ## Search, locales, aliases, redirects
 
