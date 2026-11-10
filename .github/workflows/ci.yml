@@ -63,3 +63,11 @@ jobs:
       - run: pnpm exec playwright test --project=edit
         env:
           E2E_TARGET: edit
+      # Traces, screenshots and error context of the failed attempts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: edit-mode-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
