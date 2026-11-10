@@ -124,6 +124,82 @@ test.describe('API schema model', () => {
     });
   });
 
+  test('an allOf around one $ref keeps items, alternatives, additionalProperties and flags', () => {
+    const schema = parse(
+      'wrap.json',
+      JSON.stringify({
+        openapi: '3.0.3',
+        info: { title: 't', version: '1' },
+        paths: {
+          '/x': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'ok',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: {
+                          list: {
+                            allOf: [{ $ref: '#/components/schemas/Pets' }],
+                            description: 'wrapped',
+                          },
+                          choice: {
+                            allOf: [{ $ref: '#/components/schemas/Choice' }],
+                          },
+                          tags: {
+                            allOf: [{ $ref: '#/components/schemas/Tags' }],
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        components: {
+          schemas: {
+            Pet: { type: 'object', properties: { name: { type: 'string' } } },
+            Pets: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/Pet' },
+            },
+            Choice: {
+              oneOf: [{ type: 'string' }, { type: 'integer' }],
+              readOnly: true,
+            },
+            Tags: {
+              type: 'object',
+              additionalProperties: { type: 'integer' },
+              nullable: true,
+            },
+          },
+        },
+      })
+    );
+    const props = endpoint(schema, 'GET:/x').responses[0].content[0].schema
+      ?.properties;
+    const node = (name: string) => props?.find((p) => p.name === name)?.schema;
+    expect(node('list')).toMatchObject({
+      type: 'Pet[]',
+      description: 'wrapped',
+    });
+    expect(node('list')?.items?.properties?.[0].name).toBe('name');
+    expect(node('choice')?.oneOf?.map((a) => a.type)).toEqual([
+      'string',
+      'integer',
+    ]);
+    expect(node('choice')?.readOnly).toBe(true);
+    expect(node('tags')).toMatchObject({
+      type: 'map<string, integer>',
+      nullable: true,
+    });
+    expect(node('tags')?.additionalProperties?.type).toBe('integer');
+  });
+
   test('a recursive $ref ends at its second occurrence, shown by name', () => {
     const root = endpoint(fixture, 'GET:/tree').responses[0].content[0].schema;
     const children = root?.properties?.find((p) => p.name === 'children');

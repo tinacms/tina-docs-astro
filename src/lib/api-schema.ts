@@ -255,14 +255,15 @@ export function parse(path: string, jsonText: string): ApiSchema {
       : [str(raw.type)];
     const types = rawTypes.filter((t): t is string => !!t && t !== 'null');
     const nullable = raw.nullable === true || rawTypes.includes('null');
-    const items = raw.items === undefined ? undefined : build(raw.items, stack);
-    const additional = isObject(raw.additionalProperties)
+    const ownItems =
+      raw.items === undefined ? undefined : build(raw.items, stack);
+    const ownAdditional = isObject(raw.additionalProperties)
       ? build(raw.additionalProperties, stack)
       : undefined;
-    const oneOf = Array.isArray(raw.oneOf)
+    const ownOneOf = Array.isArray(raw.oneOf)
       ? raw.oneOf.map((v) => build(v, stack))
       : undefined;
-    const anyOf = Array.isArray(raw.anyOf)
+    const ownAnyOf = Array.isArray(raw.anyOf)
       ? raw.anyOf.map((v) => build(v, stack))
       : undefined;
 
@@ -272,6 +273,11 @@ export function parse(path: string, jsonText: string): ApiSchema {
       parts.length === 1 && types.length === 0 && !isObject(raw.properties)
         ? parts[0]
         : undefined;
+    // The wrapper's own keywords win; the rest come from the referenced schema.
+    const additional = ownAdditional ?? sole?.additionalProperties;
+    const items = ownItems ?? sole?.items;
+    const oneOf = ownOneOf ?? sole?.oneOf;
+    const anyOf = ownAnyOf ?? sole?.anyOf;
     let type = types.join(' | ') || sole?.type || '';
     if (!type) {
       type = properties || parts.length ? 'object' : items ? 'array' : 'any';
@@ -289,11 +295,12 @@ export function parse(path: string, jsonText: string): ApiSchema {
       enumValues: Array.isArray(raw.enum)
         ? raw.enum.map(show)
         : sole?.enumValues,
-      defaultValue: raw.default === undefined ? undefined : show(raw.default),
-      nullable: nullable || undefined,
-      readOnly: raw.readOnly === true || undefined,
-      writeOnly: raw.writeOnly === true || undefined,
-      example: raw.example,
+      defaultValue:
+        raw.default === undefined ? sole?.defaultValue : show(raw.default),
+      nullable: nullable || sole?.nullable,
+      readOnly: raw.readOnly === true || sole?.readOnly,
+      writeOnly: raw.writeOnly === true || sole?.writeOnly,
+      example: raw.example ?? sole?.example,
       properties,
       items,
       additionalProperties: additional,

@@ -683,6 +683,52 @@ test('long property names wrap on a phone, in light and dark, nested one and two
   }
 });
 
+test('long type and format text wraps on a phone, in light and dark: parameter, property and nested rows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    // Nothing inside the endpoint passes the viewport or is clipped by its parent
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('.api-endpoint *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > window.innerWidth + 0.5;
+        })
+        .map(
+          (el) =>
+            `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 40)}`
+        )
+    );
+    expect(clipped, `nothing passes the viewport (dark: ${dark})`).toEqual([]);
+    // The whole type text, including `[]`, is laid out inside its row
+    for (const text of [
+      'GroundBorneComplianceTablePageReceiverVM[]',
+      `string (uuid-${'x'.repeat(60)})`,
+    ]) {
+      const spans = page.locator('.api-endpoint span.font-mono', {
+        hasText: text,
+      });
+      expect(await spans.count(), `${text} is on the page`).toBeGreaterThan(0);
+      for (const span of await spans.all()) {
+        const fits = await span.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.right <= window.innerWidth &&
+            el.scrollWidth <= el.clientWidth + 1
+          );
+        });
+        expect(fits, `${text} fits (dark: ${dark})`).toBe(true);
+      }
+    }
+  }
+});
+
 test('parameter rows are inset from the card border', async ({ page }) => {
   await page.goto(allRoutes);
   const list = page

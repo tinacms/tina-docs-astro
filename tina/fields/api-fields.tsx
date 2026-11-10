@@ -315,15 +315,19 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
             const missing = chosen.filter((id) => !knownIds.has(id));
             const missingSchema = !!file && !entry;
             const missingTag = !!tag && !!schema && !tags.includes(tag);
-            const toggle = (id: string, on: boolean) =>
-              setValue(
-                input,
-                formatApiGroup(
-                  file,
-                  tag,
-                  on ? [...chosen, id] : chosen.filter((c) => c !== id)
-                )
-              );
+            // An empty list publishes every tagged endpoint (see resolveGroup), so
+            // it shows as everything ticked.
+            const all = chosen.length === 0;
+            const ticked = (id: string) => all || chosen.includes(id);
+            const current = all ? tagged.map((e) => e.id) : chosen;
+            // The last tick stays: clearing it would store [] and publish all.
+            const toggle = (id: string, on: boolean) => {
+              const next = on
+                ? [...current, id]
+                : current.filter((c) => c !== id);
+              if (next.length) setValue(input, formatApiGroup(file, tag, next));
+            };
+            const isLast = (id: string) => current.length === 1 && ticked(id);
             return (
               <>
                 <SchemaSelect
@@ -407,7 +411,8 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
                       >
                         <input
                           type='checkbox'
-                          checked={chosen.includes(e.id)}
+                          checked={ticked(e.id)}
+                          disabled={isLast(e.id)}
                           onChange={(event) =>
                             toggle(e.id, event.target.checked)
                           }
@@ -431,6 +436,7 @@ export const ApiGroupField = ({ field, input }: FieldProps) => {
                         <input
                           type='checkbox'
                           checked
+                          disabled={isLast(id)}
                           onChange={() => toggle(id, false)}
                         />
                         <span style={{ overflowWrap: 'anywhere' }}>

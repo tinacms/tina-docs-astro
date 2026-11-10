@@ -317,6 +317,65 @@ test.describe('API group picker', () => {
     );
   });
 
+  test('a group stored with endpoints:[] shows every endpoint ticked, and unticking one stores the rest', async ({
+    page,
+  }) => {
+    const path = 'navigation-bar/docs-navigation-bar.json';
+    await withEdited(
+      path,
+      (text) =>
+        text.replace(
+          /\\"endpoints\\":\[\{\\"id\\":\\"GET:\/items\\"\}[^\]]*\]/,
+          '\\"endpoints\\":[]'
+        ),
+      async () => {
+        await apiTab(page);
+        await group(page, '🔌 items (fixture-api.json)').click();
+        // [] publishes all four, so all four show as ticked
+        await expect(page.getByRole('checkbox')).toHaveCount(4);
+        for (const box of await page.getByRole('checkbox').all()) {
+          await expect(box).toBeChecked();
+        }
+        await page.getByRole('checkbox').nth(3).uncheck();
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(async () => {
+          const stored = readNavGroups().find((g) => g.tag === 'items');
+          expect(stored?.endpoints).toEqual([
+            { id: 'GET:/items' },
+            { id: 'POST:/items' },
+            { id: 'GET:/items/{itemId}' },
+          ]);
+        }).toPass();
+      }
+    );
+  });
+
+  test('the last ticked endpoint cannot be cleared, so a group never silently publishes all', async ({
+    page,
+  }) => {
+    const path = 'navigation-bar/docs-navigation-bar.json';
+    await withEdited(
+      path,
+      (text) => text,
+      async () => {
+        await apiTab(page);
+        await group(page, '🔌 items (fixture-api.json)').click();
+        const boxes = page.getByRole('checkbox');
+        await boxes.nth(1).uncheck();
+        await boxes.nth(2).uncheck();
+        await boxes.nth(3).uncheck();
+        await expect(boxes.nth(0)).toBeChecked();
+        await expect(boxes.nth(0)).toBeDisabled();
+        await expect(boxes.nth(1)).not.toBeChecked();
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(async () => {
+          const stored = readNavGroups().find((g) => g.tag === 'items');
+          expect(stored?.endpoints).toEqual([{ id: 'GET:/items' }]);
+        }).toPass();
+      }
+    );
+  });
+
   test('removing a group leaves the other with its own value, not the removed one’s', async ({
     page,
   }) => {

@@ -21,7 +21,7 @@ const target = expandable(node);
 const muted = 'text-neutral-text-secondary';
 ---
 {root && (
-  <p class="text-sm">
+  <p class="text-sm [overflow-wrap:anywhere]">
     <span class="font-mono text-neutral-text">{typeText(node)}</span>
     {flags(node).length > 0 && <span class={muted}> · {flags(node).join(', ')}</span>}
     {node.description && <span class:list={['whitespace-pre-line', muted]}> — {node.description}</span>}
@@ -34,7 +34,7 @@ const muted = 'text-neutral-text-secondary';
     <ul class="ml-4 list-disc">
       {(node.oneOf ?? node.anyOf ?? []).map((alt) => (
         <li>
-          <span class="font-mono">{typeText(alt)}</span>
+          <span class="font-mono [overflow-wrap:anywhere]">{typeText(alt)}</span>
           {expandable(alt) && (
             <details class="ml-2"><summary class="cursor-pointer text-neutral-text-secondary">Show properties</summary><ApiSchemaNode node={alt} /></details>
           )}
@@ -53,7 +53,7 @@ const muted = 'text-neutral-text-secondary';
         <li class="py-1.5">
           <div class="flex flex-wrap items-baseline gap-x-2">
             <code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{prop.name}</code>
-            <span class="font-mono text-neutral-text-secondary">{typeText(prop.schema)}</span>
+            <span class="font-mono text-neutral-text-secondary [overflow-wrap:anywhere]">{typeText(prop.schema)}</span>
             {prop.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
             {flags(prop.schema).map((flag) => <span class="text-xs text-neutral-text-secondary">{flag}</span>)}
           </div>
