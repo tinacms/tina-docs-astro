@@ -2303,7 +2303,7 @@ test.describe('colour scheme', () => {
       expect(theme).toBeLessThan(group);
       expect(group).toBeLessThan(title);
 
-      await openGroup(page, 'Site Colors');
+      await openGroup(page, 'Site Colours');
       for (const label of [
         'Primary colour',
         'Primary gradient end',
@@ -2387,7 +2387,7 @@ test.describe('colour scheme', () => {
           siteColors: { primaryStart: 'not-a-colour' },
         });
         await openSettings(page, title);
-        await openGroup(page, 'Site Colors');
+        await openGroup(page, 'Site Colours');
         await expect(page.getByText(errorText)).toBeVisible();
         await expect(
           page.getByRole('button', { name: 'Save', exact: true })
@@ -2417,7 +2417,7 @@ test.describe('colour scheme', () => {
 
       const title = withScheme({ siteColors: { primaryStart: '#7C3AED' } });
       await openSettings(page, title);
-      await openGroup(page, 'Site Colors');
+      await openGroup(page, 'Site Colours');
       await field(page, 'Primary colour').click();
       await page.getByRole('button', { name: 'Clear color' }).click();
       await expect(page.getByText(errorText)).toHaveCount(0);
@@ -2459,7 +2459,7 @@ test.describe('colour scheme', () => {
       ]) {
         const title = withScheme(scheme);
         await openSettings(page, title);
-        await openGroup(page, 'Site Colors');
+        await openGroup(page, 'Site Colours');
         await expect(page.getByText('Primary colour')).toBeVisible();
         await expect(page.getByText(errorText)).toHaveCount(0);
       }

@@ -688,6 +688,22 @@ test.describe('site colours', () => {
     }
   });
 
+  test('the same bad value warns once across calls that share a warn', () => {
+    const warnings: string[] = [];
+    const warn = (message: string) => warnings.push(message);
+    const scheme = { siteColors: { primaryStart: 'red' } };
+    siteColorsCss(scheme, warn);
+    siteColorsCss(scheme, warn);
+    expect(warnings).toHaveLength(1);
+  });
+
+  test('a gradient end with no valid start is ignored with a warning', () => {
+    const { warnings } = css({
+      siteColors: { primaryStart: 'red', primaryEnd: '#112233' },
+    });
+    expect(warnings.join()).toContain('no valid primaryStart');
+  });
+
   test('a gradient end without a start is ignored with a warning', () => {
     const { css: out, warnings } = css({
       siteColors: { primaryEnd: '#112233' },

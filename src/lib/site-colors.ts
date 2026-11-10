@@ -13,7 +13,7 @@ export type ColorScheme = Loose<
 /** `#rgb`, `#rrggbb` or `#rrggbbaa`, any case, no surrounding whitespace. */
 const hexColor = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-export const isHexColor = (value: unknown): value is string =>
+const isHexColor = (value: unknown): value is string =>
   typeof value === 'string' && hexColor.test(value);
 
 /** `ui.validate` for the colour fields: empty is fine (the theme colour is used). */
@@ -64,7 +64,7 @@ export const siteColorsCss = (
       if (end) {
         report(
           `colorScheme.siteColors.${name}End`,
-          `ignored because ${name}Start is not set`
+          `ignored because there is no valid ${name}Start`
         );
       }
       return;

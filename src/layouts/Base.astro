@@ -83,6 +83,7 @@ const pageUrl =
       <link rel="alternate" hreflang={key} href={alternates[key]} />
     ))}
     <meta data-pagefind-filter="locale[content]" content={locale} />
+    {/* set:html is safe only because siteColorsCss writes nothing that fails its hex check. */}
     {colorsCss && <style is:inline data-site-colors set:html={colorsCss} />}
     <script is:inline define:vars={{ theme }}>
       (function () {

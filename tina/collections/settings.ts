@@ -74,7 +74,7 @@ export const settings: Collection = {
       fields: [
         {
           name: 'siteColors',
-          label: 'Site Colors',
+          label: 'Site Colours',
           type: 'object',
           fields: [
             colorField('primaryStart', 'Primary colour'),
