@@ -962,3 +962,10 @@ test('the 404 page shows the API tab', async ({ page }) => {
     page.getByRole('navigation', { name: 'Sections' }).locator('a').nth(2)
   ).toHaveText('API');
 });
+
+test('a site with no custom colours ships no colour override', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  await expect(page.locator('style[data-site-colors]')).toHaveCount(0);
+});

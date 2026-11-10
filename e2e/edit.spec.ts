@@ -1967,31 +1967,35 @@ test.describe('colour scheme', () => {
   test.describe.configure({ mode: 'serial' });
 
   const docPage = '/docs/getting-started/installation';
+  const homePage = '/docs';
   const endpoint = '/docs/api-documentation/items/post-items';
+  const errorText = 'Enter a hex colour such as #7C3AED';
 
+  let writes = 0;
+  /** Writes the Settings file with `colorScheme` and a unique title, so a reader can tell when Tina has re-indexed it. */
   const withScheme = (colorScheme?: object, extra: object = {}) => {
     const config = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+    const title = `Fixture ${Date.now()}-${writes++}`;
     fs.writeFileSync(
       settingsFile,
-      JSON.stringify({ ...config, ...extra, colorScheme }, null, 2)
+      JSON.stringify({ ...config, title, ...extra, colorScheme }, null, 2)
     );
+    return title;
   };
-  /** Writes the scheme, then waits until the dev server's page reflects it (Tina re-indexes on its own schedule). */
+  /** Writes the scheme, then waits until the dev server's pages carry the new title (Tina re-indexes on its own schedule). */
   const apply = async (
     page: Page,
     colorScheme: object | undefined,
     extra: object = {}
   ) => {
-    withScheme(colorScheme, extra);
+    const title = withScheme(colorScheme, extra);
     await expect
-      .poll(
-        async () =>
-          (await (await page.request.get(docPage)).text()).includes(
-            'data-site-colors'
-          ),
-        { timeout: 30000 }
+      .poll(async () =>
+        (await (await page.request.get(docPage)).text()).includes(
+          `content="${title}"`
+        )
       )
-      .toBe(colorScheme !== undefined);
+      .toBe(true);
   };
   const rgb = (hex: string) => {
     const n = Number.parseInt(hex.slice(1), 16);
@@ -2010,8 +2014,50 @@ test.describe('colour scheme', () => {
       dark
     );
   };
+  const aside = '[data-site-sidebar]';
+  const wrapper = '.bg-background-color';
+  /** The colours a reader sees on the elements the scheme can change. */
+  const look = async (page: Page) => ({
+    h1: await colorOf(page, 'h1'),
+    active: await colorOf(page, '[aria-current="page"]'),
+    tocActive: await colorOf(page, '.toc-item[data-active] a'),
+    tocBar: await colorOf(
+      page,
+      '.toc-item[data-active] > div',
+      'border-right-color'
+    ),
+    wrapper: await colorOf(page, wrapper, 'background-color'),
+    aside: await colorOf(page, aside, 'background-color'),
+    asideImage: await colorOf(page, aside, 'background-image'),
+  });
 
-  test('a custom primary beats the theme in light and dark, and on every page type', async ({
+  /** Opens Settings once Tina serves the file with `title`. */
+  const openSettings = async (page: Page, title: string) => {
+    await expect
+      .poll(async () => {
+        await page.goto('about:blank');
+        await page.goto(settingsUrl);
+        await maybeEnterEditMode(page);
+        return page
+          .locator('input[name="title"]')
+          .inputValue({ timeout: 5000 })
+          .catch(() => '');
+      })
+      .toBe(title);
+  };
+  const openGroup = async (page: Page, ...groups: string[]) => {
+    for (const group of ['Colour Scheme', ...groups]) {
+      await page.getByRole('button', { name: group }).click();
+    }
+  };
+  const field = (page: Page, label: string) =>
+    page
+      .getByText(label, { exact: true })
+      .locator('xpath=..')
+      .getByRole('button')
+      .first();
+
+  test('a custom primary beats the theme in light and dark, on every page type', async ({
     page,
   }) => {
     const errors = failOnErrors(page);
@@ -2027,14 +2073,26 @@ test.describe('colour scheme', () => {
           expect(await colorOf(page, 'h1')).toBe(rgb('#7C3AED'));
         }
       }
-      await view(page, docPage, true);
-      expect(await colorOf(page, '[aria-current="page"]')).toBe(rgb('#7C3AED'));
+      for (const dark of [false, true]) {
+        await view(page, homePage, dark);
+        // A body heading (card grid) blends from the custom colour
+        expect(
+          await colorOf(page, 'h2.brand-primary-gradient', 'background-image')
+        ).toContain('rgb(124, 58, 237)');
+        await view(page, docPage, dark);
+        expect(await colorOf(page, '[aria-current="page"]')).toBe(
+          rgb('#7C3AED')
+        );
+        expect(
+          await colorOf(page, 'nav[aria-label="Breadcrumb"] [aria-hidden]')
+        ).toBe(rgb('#7C3AED'));
+      }
       await expect(page.locator('style[data-site-colors]')).toHaveCount(1);
     });
     expect(errors.filter((e) => !/404/.test(e))).toEqual([]);
   });
 
-  test('gradient, hover, ToC, background and sidebar variables map to the right slots', async ({
+  test('secondary, ToC, background and sidebar colours land on the right elements, and the toggle turns the background off', async ({
     page,
   }) => {
     await restoring(settingsFile, async () => {
@@ -2049,70 +2107,152 @@ test.describe('colour scheme', () => {
         customColorToggle: { disableColor: false, colorValue: '#FFEEDD' },
         leftSidebarBackground: '#CCDDEE',
       });
-      await view(page, docPage, false);
-      const root = (name: string) => colorOf(page, ':root', name);
-      expect((await root('--brand-primary-gradient-end')).trim()).toBe(
-        '#112233'
-      );
-      expect((await root('--brand-secondary-gradient-end')).trim()).toBe(
-        '#778899'
-      );
-      expect((await root('--brand-primary-hover')).trim()).not.toBe('#112233');
-      expect(await colorOf(page, '.toc-item:not([data-active]) a')).toBe(
+      for (const dark of [false, true]) {
+        await view(page, docPage, dark);
+        const root = async (name: string) =>
+          (await colorOf(page, ':root', name)).trim();
+        expect(await root('--brand-primary-gradient-end')).toBe('#112233');
+        expect(await root('--brand-secondary-gradient-start')).toBe('#445566');
+        expect(await root('--brand-secondary-gradient-end')).toBe('#778899');
+        expect(await root('--brand-primary-hover')).not.toBe('#112233');
+        // Previous/next link text
+        expect(await colorOf(page, 'a[rel] .text-brand-secondary')).toBe(
+          rgb('#445566')
+        );
+        expect(await colorOf(page, '.toc-item:not([data-active]) a')).toBe(
+          rgb('#00AA00')
+        );
+        const active = await look(page);
+        expect(active.tocActive).toBe(rgb('#AA0000'));
+        expect(active.tocBar).toBe(rgb('#AA0000'));
+        expect(active.wrapper).toBe(rgb('#FFEEDD'));
+        expect(active.aside).toBe(rgb('#CCDDEE'));
+        expect(active.asideImage).toBe('none');
+      }
+
+      // Hovering an inactive entry shows --neutral-text
+      await page.locator('.toc-item:not([data-active]) a').first().hover();
+      const neutral = (await colorOf(page, ':root', '--neutral-text')).trim();
+      expect(await colorOf(page, '.toc-item:not([data-active]) a')).not.toBe(
         rgb('#00AA00')
       );
-      expect(await colorOf(page, '.toc-item[data-active] a')).toBe(
-        rgb('#AA0000')
-      );
-      expect(
-        await colorOf(page, '.bg-background-color', 'background-color')
-      ).toBe(rgb('#FFEEDD'));
-      const aside = '[data-site-sidebar]';
-      expect(await colorOf(page, aside, 'background-color')).toBe(
-        rgb('#CCDDEE')
-      );
-      expect(await colorOf(page, aside, 'background-image')).toBe('none');
+      expect(neutral).not.toBe('');
 
-      // Ticking "Use the theme background" turns the page colour off
-      withScheme({
-        customColorToggle: { disableColor: true, colorValue: '#FFEEDD' },
-      });
-      // Tina re-indexes the file on its own schedule, so reload until it shows
-      await expect
-        .poll(async () => {
-          await page.reload();
-          return colorOf(page, '.bg-background-color', 'background-color');
-        })
-        .not.toBe(rgb('#FFEEDD'));
+      // Start-only secondary is solid
+      await apply(page, { siteColors: { secondaryStart: '#445566' } });
+      await view(page, docPage, true);
+      expect(
+        (await colorOf(page, ':root', '--brand-secondary-gradient-end')).trim()
+      ).toBe('#445566');
+      expect(await colorOf(page, 'a[rel] .text-brand-secondary')).toBe(
+        rgb('#445566')
+      );
     });
   });
 
-  test('no scheme means no style element, and bad values are dropped from the page', async ({
+  test('with only a primary the ToC follows it; with nothing the ToC and sidebar keep the theme', async ({
+    page,
+  }) => {
+    await restoring(settingsFile, async () => {
+      await apply(page, undefined);
+      await view(page, docPage, false);
+      const base = await look(page);
+      expect(base.asideImage).toContain('linear-gradient');
+      const themePrimary = (
+        await colorOf(page, ':root', '--brand-primary')
+      ).trim();
+      const secondary = (
+        await colorOf(page, ':root', '--neutral-text-secondary')
+      ).trim();
+      expect(base.tocActive).toBe(
+        await page.evaluate((c) => {
+          const el = document.createElement('i');
+          el.style.color = c;
+          document.body.append(el);
+          const out = getComputedStyle(el).color;
+          el.remove();
+          return out;
+        }, themePrimary)
+      );
+      expect(await colorOf(page, '.toc-item:not([data-active]) a')).toBe(
+        await page.evaluate((c) => {
+          const el = document.createElement('i');
+          el.style.color = c;
+          document.body.append(el);
+          const out = getComputedStyle(el).color;
+          el.remove();
+          return out;
+        }, secondary)
+      );
+
+      await apply(page, { siteColors: { primaryStart: '#7C3AED' } });
+      await view(page, docPage, false);
+      const custom = await look(page);
+      expect(custom.tocActive).toBe(rgb('#7C3AED'));
+      expect(custom.tocBar).toBe(rgb('#7C3AED'));
+    });
+  });
+
+  test('an empty, null or disabled scheme changes nothing', async ({
+    page,
+  }) => {
+    await restoring(settingsFile, async () => {
+      await apply(page, undefined);
+      await view(page, docPage, false);
+      const before = await look(page);
+      for (const scheme of [
+        {},
+        { siteColors: { primaryStart: null, primaryEnd: '' } },
+        { customColorToggle: { disableColor: true, colorValue: '#FFEEDD' } },
+        { leftSidebarBackground: null },
+      ]) {
+        await apply(page, scheme);
+        await view(page, docPage, false);
+        await expect(page.locator('style[data-site-colors]')).toHaveCount(0);
+        expect(await look(page)).toEqual(before);
+      }
+    });
+  });
+
+  test('bad values are dropped from the page, the rest still apply, and the page gains no elements', async ({
     page,
     request,
   }) => {
     await restoring(settingsFile, async () => {
-      await apply(page, undefined);
+      const good = { secondaryStart: '#445566' };
+      await apply(page, { siteColors: good });
       await page.goto(docPage);
-      await expect(page.locator('style[data-site-colors]')).toHaveCount(0);
-      const base = await colorOf(page, 'h1');
-
-      await apply(page, {
-        siteColors: {
-          primaryStart: '</style><script>alert(1)</script>',
-          secondaryStart: '#445566',
-        },
-      });
-      const raw = await (await request.get(docPage)).text();
-      // The scheme is in the server-rendered head, with no script of its own
-      expect(raw.split('</head>')[0]).toContain('data-site-colors');
-      expect(raw).not.toContain('alert(1)');
-      await page.goto(docPage);
-      expect(await colorOf(page, 'h1')).toBe(base);
+      const elements = () =>
+        page.evaluate(() => document.querySelectorAll('*').length);
+      const baseline = await elements();
+      const h1 = await colorOf(page, 'h1');
+      for (const bad of [
+        'red',
+        'rgb(0,0,0)',
+        '#12',
+        '#abcd',
+        ' #fff',
+        '#000;}body{display:none}',
+        '</style><script>alert(1)</script>',
+      ]) {
+        await apply(page, { siteColors: { ...good, primaryStart: bad } });
+        const raw = await (await request.get(docPage)).text();
+        const style = raw.match(/<style[^>]*data-site-colors[^>]*>([^<]*)/);
+        // The scheme is in the server-rendered head
+        expect(raw.split('</head>')[0]).toContain('data-site-colors');
+        expect(style?.[1]).toContain('#445566');
+        expect(style?.[1]).not.toContain(bad.trim());
+        expect(raw).not.toContain('alert(1)');
+        await page.goto(docPage);
+        expect(await elements()).toBe(baseline);
+        expect(await colorOf(page, 'h1')).toBe(h1);
+      }
     });
   });
 
-  test('a scheme adds no scripts', async ({ page }) => {
+  test('a scheme adds no scripts, and the dev theme switcher keeps the custom colour', async ({
+    page,
+  }) => {
     const scripts = async () => {
       await page.goto(docPage);
       return page
@@ -2124,10 +2264,21 @@ test.describe('colour scheme', () => {
       const without = await scripts();
       await apply(page, { siteColors: { primaryStart: '#7C3AED' } });
       expect(await scripts()).toEqual(without);
+
+      for (const theme of ['tina', 'blossom', 'lake', 'pine', 'indigo']) {
+        await view(page, docPage, false);
+        await page.locator('#theme-name').selectOption(theme);
+        await expect(page.locator('html')).toHaveClass(
+          new RegExp(`theme-${theme}`)
+        );
+        expect(await colorOf(page, 'h1')).toBe(rgb('#7C3AED'));
+      }
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await colorOf(page, 'h1')).toBe(rgb('#7C3AED'));
     });
   });
 
-  test('the form saves a picked colour in the tina-docs shape and fits a phone', async ({
+  test('the form lists the fields after Theme, saves a picked colour in the tina-docs shape, and fits a phone with the picker on the last field', async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -2138,22 +2289,60 @@ test.describe('colour scheme', () => {
     await restoring(settingsFile, async () => {
       await page.goto(settingsUrl);
       await maybeEnterEditMode(page);
-      await page.getByRole('button', { name: 'Colour Scheme' }).click();
-      await page.getByRole('button', { name: 'Site Colors' }).click();
-      await page.getByText('Click to add color').first().click();
-      const hex = page.getByRole('textbox', {
-        name: '#000000 or color name',
-      });
-      // The open picker stays inside the phone viewport
-      const box = await hex.boundingBox();
-      expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+      const y = async (text: string) =>
+        (await page.getByText(text, { exact: true }).first().boundingBox())
+          ?.y ?? -1;
+      const theme = await y('Theme');
+      const group =
+        (
+          await page
+            .getByRole('button', { name: /^Colour Scheme/ })
+            .boundingBox()
+        )?.y ?? -1;
+      const title = await y('Title');
+      expect(theme).toBeLessThan(group);
+      expect(group).toBeLessThan(title);
+
+      await openGroup(page, 'Site Colors');
+      for (const label of [
+        'Primary colour',
+        'Primary gradient end',
+        'Secondary colour',
+        'Secondary gradient end',
+        'ToC active colour',
+        'ToC inactive colour',
+      ]) {
+        await expect(page.getByText(label, { exact: true })).toBeVisible();
+      }
+      await field(page, 'Primary colour').click();
+      const hex = page.getByRole('textbox', { name: '#000000 or color name' });
       await hex.fill('red');
       await hex.blur();
       const saved = JSON.parse(await save(page, settingsFile, 'colorScheme'));
       expect(saved.colorScheme.siteColors.primaryStart.toUpperCase()).toBe(
         '#FF0000'
       );
+      expect(JSON.stringify(saved.colorScheme)).not.toContain('#000000');
       expect(saved.colorScheme.leftSidebarBackground ?? null).toBeNull();
+
+      // Typing text that is not a colour leaves the stored value alone
+      await field(page, 'Primary colour').click();
+      await hex.fill('not a colour');
+      await hex.blur();
+      await expect(page.getByRole('button', { name: '#FF0000' })).toBeVisible();
+
+      // Page Background group, then the last colour field's picker
+      await page.getByRole('button', { name: 'Colour Scheme' }).last().click();
+      await expect(page.getByText('Page Background')).toBeVisible();
+      await expect(page.getByText('Left sidebar background')).toBeVisible();
+      await field(page, 'Left sidebar background').click();
+      const inside = async (locator: Locator) => {
+        const box = await locator.boundingBox();
+        expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+      };
+      await inside(hex);
+      await inside(page.getByRole('button', { name: 'Clear color' }));
+      await inside(page.getByRole('button', { name: 'Select color #FFFFFF' }));
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth -
@@ -2165,19 +2354,116 @@ test.describe('colour scheme', () => {
     await context.close();
   });
 
-  test('a hand-edited bad colour shows a field error in the form', async ({
+  test('the Use the theme background toggle saves disableColor and keeps the colour', async ({
     page,
   }) => {
     await restoring(settingsFile, async () => {
-      withScheme({ siteColors: { primaryStart: 'not-a-colour' } });
-      nudge(settingsFile);
-      await page.goto(settingsUrl);
-      await maybeEnterEditMode(page);
-      await page.getByRole('button', { name: 'Colour Scheme' }).click();
-      await page.getByRole('button', { name: 'Site Colors' }).click();
-      await expect(
-        page.getByText('Enter a hex colour such as #7C3AED')
-      ).toBeVisible();
+      const title = withScheme({
+        customColorToggle: { disableColor: false, colorValue: '#FFEEDD' },
+      });
+      await openSettings(page, title);
+      await openGroup(page, 'Page Background');
+      await page.getByText('Use the theme background', { exact: true }).click();
+      const saved = JSON.parse(await save(page, settingsFile, 'disableColor'));
+      expect(saved.colorScheme.customColorToggle.disableColor).toBe(true);
+      expect(saved.colorScheme.customColorToggle.colorValue.toUpperCase()).toBe(
+        '#FFEEDD'
+      );
+      await expect
+        .poll(async () => {
+          await page.goto(docPage);
+          return colorOf(page, wrapper, 'background-color');
+        })
+        .not.toBe(rgb('#FFEEDD'));
     });
+  });
+
+  test('a hand-edited bad colour shows a field error until the editor picks or clears a colour', async ({
+    page,
+  }) => {
+    await restoring(settingsFile, async () => {
+      for (const way of ['pick', 'clear'] as const) {
+        const title = withScheme({
+          siteColors: { primaryStart: 'not-a-colour' },
+        });
+        await openSettings(page, title);
+        await openGroup(page, 'Site Colors');
+        await expect(page.getByText(errorText)).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Save', exact: true })
+        ).toBeDisabled();
+        await field(page, 'Primary colour').click();
+        await page
+          .getByRole('button', {
+            name: way === 'pick' ? 'Select color #D0021B' : 'Clear color',
+          })
+          .click();
+        await expect(page.getByText(errorText)).toHaveCount(0);
+        const saved = JSON.parse(await save(page, settingsFile, 'colorScheme'));
+        const value = saved.colorScheme.siteColors.primaryStart ?? null;
+        if (way === 'pick') expect(value.toUpperCase()).toBe('#D0021B');
+        else expect(value || null).toBeNull(); // cleared: empty or null
+      }
+    });
+  });
+
+  test('clearing a colour in the form saves without an error and the page returns to the theme colour', async ({
+    page,
+  }) => {
+    await restoring(settingsFile, async () => {
+      await apply(page, undefined);
+      await view(page, docPage, false);
+      const theme = await colorOf(page, 'h1');
+
+      const title = withScheme({ siteColors: { primaryStart: '#7C3AED' } });
+      await openSettings(page, title);
+      await openGroup(page, 'Site Colors');
+      await field(page, 'Primary colour').click();
+      await page.getByRole('button', { name: 'Clear color' }).click();
+      await expect(page.getByText(errorText)).toHaveCount(0);
+      const saved = JSON.parse(await save(page, settingsFile, 'colorScheme'));
+      expect(saved.colorScheme?.siteColors?.primaryStart || null).toBeNull();
+      await expect
+        .poll(async () => {
+          await page.goto(docPage);
+          return colorOf(page, 'h1');
+        })
+        .toBe(theme);
+    });
+  });
+
+  test('the form opens without errors for a missing, partial or full colorScheme', async ({
+    page,
+  }) => {
+    const errors = failOnErrors(page);
+    await restoring(settingsFile, async () => {
+      const full = {
+        siteColors: {
+          primaryStart: '#112233',
+          primaryEnd: '#112244',
+          secondaryStart: '#445566',
+          secondaryEnd: '#445577',
+          rightHandSideActiveColor: '#AA0000',
+          rightHandSideInactiveColor: '#00AA00',
+        },
+        customColorToggle: { disableColor: false, colorValue: '#FFEEDD' },
+        leftSidebarBackground: '#CCDDEE',
+      };
+      for (const scheme of [
+        undefined,
+        {},
+        { leftSidebarBackground: '#CCDDEE' },
+        { siteColors: { primaryStart: '#112233' } },
+        { customColorToggle: { disableColor: true } },
+        full,
+      ]) {
+        const title = withScheme(scheme);
+        await openSettings(page, title);
+        await openGroup(page, 'Site Colors');
+        await expect(page.getByText('Primary colour')).toBeVisible();
+        await expect(page.getByText(errorText)).toHaveCount(0);
+      }
+    });
+    expect(errors).toEqual([]);
   });
 });
