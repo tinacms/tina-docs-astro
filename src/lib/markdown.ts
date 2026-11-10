@@ -1,3 +1,7 @@
+import { assertApiEmbeds, resolveEmbed, withApiContext } from './api-embeds';
+import { endpointMarkdown } from './api-markdown';
+import type { ApiSchema } from './api-schema';
+
 type Node = {
   type: string;
   text?: string;
@@ -91,6 +95,15 @@ const arr = (value: unknown) =>
 /** Plain-Markdown form of each embed. */
 function embed(name: string, props: Record<string, unknown>): string {
   switch (name) {
+    case 'apiReference':
+      return (
+        resolveEmbed(
+          (props.schemas as ApiSchema[]) ?? [],
+          text(props.schemaFile)
+        )
+          ?.endpoints.map(endpointMarkdown)
+          .join('\n\n') ?? ''
+      );
     case 'accordion':
       return `### ${text(props.heading)}\n\n${richText(props.docText)}`;
     case 'accordionBlock':
@@ -201,5 +214,12 @@ function blocks(nodes: Node[]): string {
 }
 
 /** A docs page as Markdown, with every embed in plain-Markdown form. */
-export const docToMarkdown = (doc: Doc) =>
-  `# ${doc.title}\n\n${blocks(kids(doc.body))}\n`;
+/** `where` names the page in a reference error; the title is the fallback. */
+export function docToMarkdown(
+  doc: Doc,
+  schemas: ApiSchema[] = [],
+  where = doc.title
+) {
+  assertApiEmbeds(doc.body, schemas, where);
+  return `# ${doc.title}\n\n${blocks(kids(withApiContext(doc.body, schemas, false)))}\n`;
+}

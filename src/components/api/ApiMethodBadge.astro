@@ -1,0 +1,16 @@
+---
+interface Props {
+  method: string;
+}
+
+const { method } = Astro.props;
+// White text on a mid-dark fill: the same contrast in every theme, light or dark.
+const colours: Record<string, string> = {
+  GET: 'bg-green-700',
+  POST: 'bg-blue-700',
+  PUT: 'bg-amber-700',
+  PATCH: 'bg-purple-700',
+  DELETE: 'bg-red-700',
+};
+---
+<span class:list={['inline-block shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-white', colours[method] ?? 'bg-slate-600']}>{method}</span>

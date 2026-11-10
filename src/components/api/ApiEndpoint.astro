@@ -1,0 +1,115 @@
+---
+import CodeBlock from '../embeds/CodeBlock.astro';
+import ApiMethodBadge from './ApiMethodBadge.astro';
+import ApiSchemaNode from './ApiSchemaNode.astro';
+import {
+  type Endpoint,
+  type MediaContent,
+  endpointSlug,
+} from '../../lib/api-schema';
+
+interface Props {
+  endpoint: Endpoint;
+  /** On an endpoint page the page h1 is the endpoint and sections are h2; in a docs page h3 and h4. */
+  page?: boolean;
+}
+
+const { endpoint, page = false } = Astro.props;
+const Title = 'h3';
+const Section = page ? 'h2' : 'h4';
+const idOf = (name: string) =>
+  page ? name : `${endpointSlug(endpoint)}-${name}`;
+const locations = ['path', 'query', 'header', 'cookie'];
+const groups = [
+  ...locations,
+  ...endpoint.parameters.map((p) => p.in).filter((l) => !locations.includes(l)),
+]
+  .filter((l, i, all) => all.indexOf(l) === i)
+  .map((location) => ({
+    location,
+    params: endpoint.parameters.filter((p) => p.in === location),
+  }))
+  .filter((g) => g.params.length);
+const isOpen = (status: string) =>
+  /^2\d\d$/.test(status) || status.toUpperCase() === '2XX';
+const exampleOf = (c: MediaContent) =>
+  c.example === undefined
+    ? undefined
+    : typeof c.example === 'string'
+      ? c.example
+      : JSON.stringify(c.example, null, 2);
+const muted = 'text-neutral-text-secondary';
+const sectionClass = 'mt-6 mb-2 text-xl font-light text-brand-primary';
+---
+<section class="api-endpoint my-8">
+  {page ? (
+    <p class="flex flex-wrap items-center gap-2"><ApiMethodBadge method={endpoint.method} /><code class="font-mono text-neutral-text">{endpoint.path}</code></p>
+  ) : (
+    <Title id={idOf('endpoint')} class="mt-8 mb-2 flex flex-wrap items-center gap-2 text-2xl font-light text-brand-primary">
+      <ApiMethodBadge method={endpoint.method} /><code class="break-all font-mono text-lg">{endpoint.path}</code>
+    </Title>
+  )}
+  {endpoint.summary && !page && <p class="font-medium text-neutral-text">{endpoint.summary}</p>}
+  {endpoint.description && <p class:list={['mt-2 whitespace-pre-line', muted]}>{endpoint.description}</p>}
+
+  {groups.length > 0 && (
+    <>
+      <Section id={idOf('parameters')} class={sectionClass}>Parameters</Section>
+      {groups.map(({ location, params }) => (
+        <div class="mb-3">
+          <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-text-secondary">{location} parameters</p>
+          <ul class="divide-y divide-neutral-border/60 rounded-lg border border-neutral-border px-3 text-sm">
+            {params.map((param) => (
+              <li class="py-2">
+                <div class="flex flex-wrap items-baseline gap-x-2">
+                  <code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{param.name}</code>
+                  <span class="font-mono text-neutral-text-secondary [overflow-wrap:anywhere]">{param.type}</span>
+                  {param.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
+                </div>
+                {param.description && <p class:list={['whitespace-pre-line', muted]}>{param.description}</p>}
+                {param.schema.enumValues && <p class={muted}>Enum: {param.schema.enumValues.join(', ')}</p>}
+                {param.schema.defaultValue !== undefined && <p class={muted}>Default: {param.schema.defaultValue}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  )}
+
+  {endpoint.requestBody && (
+    <>
+      <Section id={idOf('request-body')} class={sectionClass}>Request body</Section>
+      {endpoint.requestBody.description && <p class:list={['whitespace-pre-line', muted]}>{endpoint.requestBody.description}</p>}
+      {endpoint.requestBody.content.map((content) => (
+        <div class="mb-3 rounded-lg border border-neutral-border p-3">
+          <p class="mb-1 text-sm"><code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{content.contentType}</code>{endpoint.requestBody?.required && <span class="ml-2 text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}</p>
+          {content.schema && <ApiSchemaNode node={content.schema} root />}
+          {exampleOf(content) && <CodeBlock value={exampleOf(content) ?? ''} lang="json" />}
+        </div>
+      ))}
+    </>
+  )}
+
+  {endpoint.responses.length > 0 && (
+    <>
+      <Section id={idOf('responses')} class={sectionClass}>Responses</Section>
+      {endpoint.responses.map((response) => (
+        <details open={isOpen(response.status)} class="mb-2 rounded-lg border border-neutral-border">
+          <summary class="cursor-pointer px-3 py-2 text-sm"><code class="font-mono font-semibold text-neutral-text">{response.status}</code>{response.description && <span class:list={['ml-2', muted]}>{response.description}</span>}</summary>
+          {response.content.length > 0 && (
+            <div class="border-t border-neutral-border/60 p-3">
+              {response.content.map((content) => (
+                <div class="mb-2">
+                  <p class="mb-1 text-sm"><code class="font-mono text-neutral-text">{content.contentType}</code></p>
+                  {content.schema && <ApiSchemaNode node={content.schema} root />}
+                  {exampleOf(content) && <CodeBlock value={exampleOf(content) ?? ''} lang="json" />}
+                </div>
+              ))}
+            </div>
+          )}
+        </details>
+      ))}
+    </>
+  )}
+</section>

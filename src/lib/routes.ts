@@ -28,3 +28,7 @@ export const localeOfPath = (pathname: string): Locale => {
   }
   return defaultLocale;
 };
+
+/** The `[...slug]` route param for a page URL: `/docs/zh/a/b` -> `a/b`. */
+export const slugOfUrl = (locale: Locale, url: string) =>
+  url.slice(locales[locale].prefix.length + 1);

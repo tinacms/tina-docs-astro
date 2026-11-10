@@ -210,6 +210,7 @@ test('every shipped embed renders on the fixture page', async ({ page }) => {
   await expect(
     page.locator('main img[src="/favicon.svg"]').first()
   ).toBeVisible();
+  await expect(page.locator('.api-reference .api-endpoint')).toHaveCount(1);
 });
 
 test('search finds a known phrase in the current locale only', async ({
@@ -289,7 +290,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(12);
+  expect(urls).toHaveLength(19);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -376,7 +377,7 @@ test('the header tab bar marks the section of the current page', async ({
 }) => {
   await page.goto('/docs/getting-started/installation');
   const tabs = page.getByRole('navigation', { name: 'Sections' }).locator('a');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   const state = (index: number) =>
     tabs.nth(index).evaluate((el) => ({
       current: el.getAttribute('aria-current'),
@@ -399,7 +400,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(13);
+  expect(pages).toHaveLength(20);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {
@@ -582,4 +583,382 @@ test('without GitHub variables a docs page has no last-updated line', async ({
   await page.goto('/docs/guides/embeds');
   await expect(page.locator('h1')).toBeVisible();
   await expect(page.locator('[data-last-updated]')).toHaveCount(0);
+});
+
+// --- API reference ---------------------------------------------------------
+
+const allRoutes = '/docs/api-documentation/all-routes';
+const endpointPage = '/docs/api-documentation/items/post-items';
+
+test('the all-routes page lists every endpoint with its parameters and responses', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const endpoints = page.locator('.api-endpoint');
+  await expect(endpoints).toHaveCount(6);
+  const list = endpoints.first();
+  await expect(list.getByRole('heading', { level: 3 })).toContainText('/items');
+  await expect(list).toContainText('List items');
+  await expect(list).toContainText('limit');
+  await expect(list).toContainText('integer (int32)');
+  await expect(list).toContainText('header parameters');
+  await expect(list).toContainText('Unexpected error');
+  // Path-item parameter on the DELETE, and the GET's override of it
+  await expect(endpoints.nth(3)).toContainText('Shared item id');
+  await expect(endpoints.nth(2)).toContainText('Overridden item id');
+  await expect(endpoints.nth(2)).not.toContainText('Shared item id');
+  // $ref'd request body and response
+  await expect(endpoints.nth(1)).toContainText('application/json');
+  await expect(endpoints.nth(1)).toContainText('Item not found');
+});
+
+test('an embed naming one endpoint renders just that one, method in any case', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/overview');
+  await expect(page.locator('.api-endpoint')).toHaveCount(1);
+  await expect(page.locator('.api-endpoint h3')).toContainText('GET');
+  await expect(page.locator('.api-endpoint h3')).toContainText('/items');
+});
+
+test('nested schemas and responses are details that toggle by keyboard, with or without JavaScript', async ({
+  browser,
+}) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled });
+    const page = await context.newPage();
+    await page.goto(allRoutes);
+    const post = page.locator('.api-endpoint').nth(1);
+    const nested = post
+      .locator('details')
+      .filter({ hasText: 'Show properties' });
+    expect(await nested.count()).toBeGreaterThan(1);
+    await expect(nested.first()).not.toHaveAttribute('open', '');
+    const ok = page.locator('.api-endpoint').first().locator('details').first();
+    await expect(ok).toHaveAttribute('open', '');
+    const fallback = page
+      .locator('.api-endpoint')
+      .first()
+      .locator('details')
+      .last();
+    await expect(fallback).toContainText('default');
+    await expect(fallback).not.toHaveAttribute('open', '');
+    // Enter on a focused summary toggles it (native behaviour)
+    const summary = nested.first().locator('summary').first();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(nested.first()).toHaveAttribute('open', '');
+    await context.close();
+  }
+});
+
+test('long property names wrap on a phone, in light and dark, nested one and two levels deep', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    const long = page.locator('.api-endpoint code', {
+      hasText: 'equipmentSafeWorkingDistanceBritishStandard',
+    });
+    // One name at the owner level, one inside owner.address
+    await expect(long).toHaveCount(2);
+    for (const code of await long.all()) {
+      const fits = await code.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth + 1
+        );
+      });
+      expect(fits, `a long name fits (dark: ${dark})`).toBe(true);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  }
+});
+
+test('long type and format text wraps on a phone, in light and dark: parameter, property and nested rows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    // Nothing inside the endpoint passes the viewport or is clipped by its parent
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('.api-endpoint *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > window.innerWidth + 0.5;
+        })
+        .map(
+          (el) =>
+            `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 40)}`
+        )
+    );
+    expect(clipped, `nothing passes the viewport (dark: ${dark})`).toEqual([]);
+    // The whole type text, including `[]`, is laid out inside its row
+    for (const text of [
+      'GroundBorneComplianceTablePageReceiverVM[]',
+      `string (uuid-${'x'.repeat(60)})`,
+    ]) {
+      const spans = page.locator('.api-endpoint span.font-mono', {
+        hasText: text,
+      });
+      expect(await spans.count(), `${text} is on the page`).toBeGreaterThan(0);
+      for (const span of await spans.all()) {
+        const fits = await span.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.right <= window.innerWidth &&
+            el.scrollWidth <= el.clientWidth + 1
+          );
+        });
+        expect(fits, `${text} fits (dark: ${dark})`).toBe(true);
+      }
+    }
+  }
+});
+
+test('parameter rows are inset from the card border', async ({ page }) => {
+  await page.goto(allRoutes);
+  const list = page
+    .locator('.api-endpoint')
+    .filter({ hasText: 'Parameters' })
+    .locator('ul')
+    .first();
+  const inset = await list.evaluate((ul) => {
+    const row = ul.querySelector('li')?.getBoundingClientRect();
+    return row ? row.left - ul.getBoundingClientRect().left : -1;
+  });
+  expect(inset).toBeGreaterThanOrEqual(12);
+});
+
+test('a property written as allOf around one $ref shows the referenced type and enum', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const status = page
+    .locator('.api-endpoint li')
+    .filter({ hasText: 'Lifecycle state' })
+    .last();
+  await expect(status).toContainText('string (slug)');
+  await expect(status).toContainText('Enum: active, archived');
+  await expect(status).toContainText('Lifecycle state');
+});
+
+test('schema text is escaped: a script description and a <b> enum add no elements', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  await expect(page.locator('.api-reference')).toContainText(
+    '<script>window.__pwned = true</script>'
+  );
+  await expect(page.locator('.api-reference')).toContainText('<b>bold</b>');
+  expect(await page.locator('.api-reference script').count()).toBe(0);
+  expect(await page.locator('.api-reference b').count()).toBe(0);
+  expect(
+    await page.evaluate(() => 'x' in window && (window as never)['__pwned'])
+  ).toBeFalsy();
+});
+
+test('a recursive schema ends at its second occurrence, by name', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const tree = page
+    .locator('.api-endpoint')
+    .filter({ hasText: 'Get the tree' });
+  await expect(tree).toContainText('Recursive: see Node above');
+});
+
+test('endpoint pages and the all-routes page request the same scripts as a docs page', async ({
+  page,
+}) => {
+  const scriptsOf = async (path: string) => {
+    const urls: string[] = [];
+    const listener = (request: { url(): string; resourceType(): string }) => {
+      if (request.resourceType() === 'script') urls.push(request.url());
+    };
+    page.on('request', listener);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    page.off('request', listener);
+    return [...new Set(urls)].sort();
+  };
+  const docs = await scriptsOf('/docs/getting-started/editing-content');
+  expect(docs.length).toBeGreaterThan(0);
+  expect(await scriptsOf(endpointPage)).toEqual(docs);
+  expect(await scriptsOf(allRoutes)).toEqual(docs);
+});
+
+test('the API tab is current on an endpoint page and the sidebar shows groups with method badges', async ({
+  page,
+}) => {
+  await page.goto(endpointPage);
+  const tab = page.getByRole('navigation', { name: 'Sections' }).locator('a');
+  await expect(tab).toHaveCount(3);
+  await expect(tab.nth(2)).toHaveText('API');
+  await expect(tab.nth(2)).toHaveAttribute('aria-current', 'page');
+  const sidebar = page.locator('aside');
+  await expect(sidebar).toContainText('Items');
+  const link = sidebar.locator(
+    'a[href="/docs/api-documentation/items/get-items"]'
+  );
+  await expect(link).toContainText('GET');
+  await expect(link).toContainText('List items');
+  await expect(
+    sidebar.locator('a[href="/docs/api-documentation/items/post-items"]')
+  ).toHaveAttribute('aria-current', 'page');
+  // The group with no tag is skipped
+  await expect(sidebar.locator('a[href*="/api-documentation/"]')).toHaveCount(
+    4 + 2
+  );
+});
+
+test('an endpoint page has no serious accessibility violations, light or dark', async ({
+  page,
+}) => {
+  for (const dark of [false, true]) {
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await page.goto(endpointPage);
+    await page.evaluate((isDark) => {
+      document.documentElement.classList.toggle('dark', isDark);
+    }, dark);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter(
+      (v) => v.impact === 'serious' || v.impact === 'critical'
+    );
+    expect(serious.map((v) => `${dark ? 'dark' : 'light'} ${v.id}`)).toEqual(
+      []
+    );
+  }
+});
+
+test('an endpoint page has the endpoint as h1, breadcrumbs, previous/next and a contents list', async ({
+  page,
+}) => {
+  await page.goto(endpointPage);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Create an item'
+  );
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('Items');
+  await expect(page.locator('a[rel="prev"]')).toHaveAttribute(
+    'href',
+    '/docs/api-documentation/items/get-items'
+  );
+  // The hand-written page that replaces the generated GET /items/{itemId}
+  await expect(page.locator('a[rel="next"]')).toHaveAttribute(
+    'href',
+    '/docs/api-documentation/items/get-items-itemid'
+  );
+  await expect(
+    page
+      .getByRole('complementary', { name: 'On this page' })
+      .or(page.getByLabel('On this page'))
+  ).toContainText('Request body');
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Responses' })
+  ).toBeVisible();
+});
+
+test('a docs page at an endpoint URL replaces the generated page', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/items/get-items-itemid');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Get an item (hand-written)'
+  );
+  await expect(page.getByText('Items are looked up by id.')).toBeVisible();
+  await expect(
+    page.locator(
+      'aside a[href="/docs/api-documentation/items/get-items-itemid"]'
+    )
+  ).toHaveCount(1);
+});
+
+test('an endpoint page declares lang, canonical, Markdown alternate and social tags', async ({
+  page,
+  request,
+}) => {
+  await page.goto(endpointPage);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/docs\/api-documentation\/items\/post-items$/
+  );
+  await expect(
+    page.locator('link[rel="alternate"][type="text/markdown"]')
+  ).toHaveAttribute('href', `${endpointPage}.md`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'Create an item'
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveCount(1);
+  await expect(page).toHaveTitle(/^Create an item \| /);
+  const markdown = await (await request.get(`${endpointPage}.md`)).text();
+  expect(markdown.startsWith('# Create an item')).toBe(true);
+  expect(markdown).toContain('### POST /items');
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  expect(sitemap).toContain(endpointPage);
+});
+
+test('search finds an endpoint by a phrase in its summary', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('Create an item');
+  await expect(
+    page.locator(`[data-search-results] a[href*="items/post-items"]`).first()
+  ).toBeVisible();
+});
+
+test('the Markdown form of a page with the embed lists each endpoint in plain Markdown', async ({
+  request,
+}) => {
+  const markdown = await (await request.get(`${allRoutes}.md`)).text();
+  for (const heading of [
+    '### GET /items',
+    '### POST /items',
+    '### GET /items/{itemId}',
+    '### DELETE /items/{itemId}',
+    '### GET /tree',
+    '### GET /health',
+  ]) {
+    expect(markdown).toContain(heading);
+  }
+  expect(markdown).toContain(
+    '- `limit` (query, integer (int32)) – Maximum number of items'
+  );
+  expect(markdown).toContain('- `404` – Item not found');
+  expect(markdown).not.toContain('<details');
+});
+
+test('an embed with nothing chosen renders nothing on the public page', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/empty');
+  await expect(page.getByText('The end.')).toBeVisible();
+  await expect(page.locator('.api-reference')).toHaveCount(0);
+  await expect(page.getByText('Choose a schema')).toHaveCount(0);
+});
+
+test('the 404 page shows the API tab', async ({ page }) => {
+  await page.goto('/this-page-does-not-exist');
+  await expect(
+    page.getByRole('navigation', { name: 'Sections' }).locator('a').nth(2)
+  ).toHaveText('API');
 });

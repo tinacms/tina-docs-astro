@@ -2,6 +2,7 @@ import type { CustomComponentsMap } from '@tinacms/astro/types';
 
 import Accordion from './Accordion.astro';
 import AccordionBlock from './AccordionBlock.astro';
+import ApiReference from './ApiReference.astro';
 import Callout from './Callout.astro';
 import CodeBlock from './CodeBlock.astro';
 import CardGrid from './CardGrid.astro';
@@ -18,6 +19,7 @@ export const components: CustomComponentsMap = {
   Heading,
   code_block: CodeBlock,
   Callout,
+  apiReference: ApiReference,
   accordion: Accordion,
   accordionBlock: AccordionBlock,
   cardGrid: CardGrid,

@@ -1,0 +1,74 @@
+---
+import ApiSchemaNode from './ApiSchemaNode.astro';
+import { type SchemaNode, expandable } from '../../lib/api-schema';
+
+interface Props {
+  node: SchemaNode;
+  /** Show the node's own type and description line above its properties. */
+  root?: boolean;
+}
+
+const { node, root = false } = Astro.props;
+const typeText = (n: SchemaNode) =>
+  n.format ? `${n.type} (${n.format})` : n.type;
+const flags = (n: SchemaNode) =>
+  [
+    n.nullable && 'nullable',
+    n.readOnly && 'read-only',
+    n.writeOnly && 'write-only',
+  ].filter(Boolean);
+const target = expandable(node);
+const muted = 'text-neutral-text-secondary';
+---
+{root && (
+  <p class="text-sm [overflow-wrap:anywhere]">
+    <span class="font-mono text-neutral-text">{typeText(node)}</span>
+    {flags(node).length > 0 && <span class={muted}> · {flags(node).join(', ')}</span>}
+    {node.description && <span class:list={['whitespace-pre-line', muted]}> — {node.description}</span>}
+  </p>
+)}
+{node.enumValues && root && <p class:list={['text-sm', muted]}>Enum: {node.enumValues.join(', ')}</p>}
+{(node.oneOf ?? node.anyOf) && (
+  <div class="my-1 text-sm">
+    <p class={muted}>{node.oneOf ? 'One of' : 'Any of'}:</p>
+    <ul class="ml-4 list-disc">
+      {(node.oneOf ?? node.anyOf ?? []).map((alt) => (
+        <li>
+          <span class="font-mono [overflow-wrap:anywhere]">{typeText(alt)}</span>
+          {expandable(alt) && (
+            <details class="ml-2"><summary class="cursor-pointer text-neutral-text-secondary">Show properties</summary><ApiSchemaNode node={alt} /></details>
+          )}
+        </li>
+      ))}
+    </ul>
+  </div>
+)}
+{node.additionalProperties && root && <p class:list={['text-sm', muted]}>Additional properties: <span class="font-mono">{typeText(node.additionalProperties)}</span></p>}
+{target?.properties && (
+  <ul class="my-1 divide-y divide-neutral-border/60 text-sm">
+    {target.properties.map((prop) => {
+      const inner = expandable(prop.schema);
+      const recursive = prop.schema.recursive ? prop.schema : prop.schema.items?.recursive ? prop.schema.items : undefined;
+      return (
+        <li class="py-1.5">
+          <div class="flex flex-wrap items-baseline gap-x-2">
+            <code class="font-mono font-semibold text-neutral-text [overflow-wrap:anywhere]">{prop.name}</code>
+            <span class="font-mono text-neutral-text-secondary [overflow-wrap:anywhere]">{typeText(prop.schema)}</span>
+            {prop.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
+            {flags(prop.schema).map((flag) => <span class="text-xs text-neutral-text-secondary">{flag}</span>)}
+          </div>
+          {prop.schema.description && <p class:list={['whitespace-pre-line', muted]}>{prop.schema.description}</p>}
+          {prop.schema.enumValues && <p class={muted}>Enum: {prop.schema.enumValues.join(', ')}</p>}
+          {prop.schema.defaultValue !== undefined && <p class={muted}>Default: {prop.schema.defaultValue}</p>}
+          {recursive && <p class={muted}>Recursive: see <span class="font-mono">{recursive.ref}</span> above</p>}
+          {inner && (
+            <details class="ml-2 mt-1">
+              <summary class="cursor-pointer text-neutral-text-secondary">Show properties</summary>
+              <div class="ml-2 border-l border-neutral-border pl-3"><ApiSchemaNode node={inner} /></div>
+            </details>
+          )}
+        </li>
+      );
+    })}
+  </ul>
+)}

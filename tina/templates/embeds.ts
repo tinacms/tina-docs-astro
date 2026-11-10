@@ -5,6 +5,7 @@ import {
   MonacoCodeField,
 } from '../admin-fields';
 import { codeFormat, codeParse } from '../admin-fields/code-format';
+import type { FieldComponent } from '../fields/types';
 
 const emptyParagraph = {
   type: 'root',
@@ -360,7 +361,26 @@ const youtube: Template = {
   ],
 };
 
-export const embedTemplates: Template[] = [
+/** `component` is the admin-only picker; it is passed in so this file loads in plain Node. */
+const apiReferenceTemplate = (component?: FieldComponent): Template => ({
+  name: 'apiReference',
+  label: 'API Reference',
+  fields: [
+    {
+      name: 'schemaFile',
+      label: 'API Schema',
+      type: 'string',
+      description:
+        'An API Schema file, optionally followed by | and one endpoint: Swagger-Petstore.json|POST:/pet',
+      ui: { component },
+    },
+  ],
+});
+
+export const createEmbedTemplates = (
+  apiReferenceComponent?: FieldComponent
+): Template[] => [
+  apiReferenceTemplate(apiReferenceComponent),
   scrollShowcase,
   cardGrid,
   recipe,
@@ -373,3 +393,5 @@ export const embedTemplates: Template[] = [
   fileStructure,
   imageEmbed,
 ];
+
+export const embedTemplates = createEmbedTemplates();

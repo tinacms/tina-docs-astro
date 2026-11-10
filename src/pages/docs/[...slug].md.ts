@@ -1,20 +1,36 @@
 import type { APIRoute } from 'astro';
-import { docOf, getDoc } from '../../lib/data';
+import { getApiSchemas, docOf, getDoc } from '../../lib/data';
+import { endpointMarkdown } from '../../lib/api-markdown';
+import { endpointTitle } from '../../lib/api-schema';
 import { docToMarkdown } from '../../lib/markdown';
-import { isSafeRelativePath, slugOf } from '../../lib/routes';
-import { docPathsByLocale } from '../../lib/site';
+import { locales } from '../../lib/locales';
+import { isSafeRelativePath, slugOf, slugOfUrl } from '../../lib/routes';
+import { apiPages, docPathsByLocale } from '../../lib/site';
 
 export async function getStaticPaths() {
   const paths = (await docPathsByLocale()).en;
-  return paths.filter(isSafeRelativePath).map((relativePath) => ({
+  const docs = paths.filter(isSafeRelativePath).map((relativePath) => ({
     params: { slug: slugOf(relativePath) || 'index' },
-    props: { relativePath },
+    props: { relativePath, page: undefined },
   }));
+  const endpoints = (await apiPages())
+    .filter((page) => page.locale === 'en')
+    .map((page) => ({
+      params: { slug: slugOfUrl(page.locale, page.url) },
+      props: { relativePath: undefined, page },
+    }));
+  return [...docs, ...endpoints];
 }
 
 export const GET: APIRoute = async ({ props }) => {
-  const { data } = await getDoc('en', props.relativePath);
-  return new Response(docToMarkdown(docOf(data)), {
+  const markdown = props.page
+    ? `# ${endpointTitle(props.page.endpoint)}\n\n${endpointMarkdown(props.page.endpoint)}\n`
+    : docToMarkdown(
+        docOf((await getDoc('en', props.relativePath!)).data),
+        await getApiSchemas(),
+        `${locales['en'].dir}/${props.relativePath}`
+      );
+  return new Response(markdown, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
   });
 };

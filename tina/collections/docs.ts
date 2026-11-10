@@ -1,4 +1,4 @@
-import type { Collection, TinaField } from 'tinacms';
+import type { Collection, Template, TinaField } from 'tinacms';
 import { SeoDescriptionField, SeoTitleField } from '../admin-fields';
 import { embedTemplates } from '../templates/embeds';
 
@@ -54,7 +54,8 @@ export const createDocsCollection = (
   name: string,
   label: string,
   path: string,
-  routePrefix: string
+  routePrefix: string,
+  templates: Template[] = embedTemplates
 ): Collection => ({
   name,
   label,
@@ -126,7 +127,7 @@ export const createDocsCollection = (
       label: 'Body',
       type: 'rich-text',
       isBody: true,
-      templates: embedTemplates,
+      templates,
     },
   ],
 });

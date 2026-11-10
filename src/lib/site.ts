@@ -1,5 +1,7 @@
-import { listDocPaths } from './data';
-import { type Locale, localeKeys } from './locales';
+import { type EndpointPage, planApiPages } from './api-pages';
+import { getApiSchemas, getNav, listDocPaths, navOf } from './data';
+import { type Locale, localeKeys, locales } from './locales';
+import { apiGroupsOf } from './nav';
 import { docUrl, slugOf } from './routes';
 
 let cached: Promise<Record<Locale, string[]>> | undefined;
@@ -16,7 +18,8 @@ export const docPathsByLocale = () => {
   return cached;
 };
 
-export async function knownUrls() {
+/** Docs page URLs only: what an endpoint page URL must not collide with. */
+export async function docUrls() {
   const byLocale = await docPathsByLocale();
   return new Set(
     localeKeys.flatMap((key) =>
@@ -24,3 +27,33 @@ export async function knownUrls() {
     )
   );
 }
+
+/** Every page URL: docs pages plus the generated endpoint pages. */
+export async function knownUrls() {
+  const urls = await docUrls();
+  for (const { url } of await apiPages()) urls.add(url);
+  return urls;
+}
+
+let cachedPages: Promise<EndpointPage[]> | undefined;
+
+/**
+ * Endpoint pages to generate, for every locale whose navigation has API groups.
+ * Throws (failing the build) for a group that does not resolve.
+ */
+export const apiPages = () => {
+  if (cachedPages && import.meta.env.PROD) return cachedPages;
+  cachedPages = (async () => {
+    const [schemas, docs] = await Promise.all([getApiSchemas(), docUrls()]);
+    const pages: EndpointPage[] = [];
+    for (const key of localeKeys) {
+      const nav = navOf((await getNav(key)).data);
+      const where = `${locales[key].navDir}/${locales[key].nav}`;
+      pages.push(
+        ...planApiPages(key, apiGroupsOf(nav, where), schemas, docs, where)
+      );
+    }
+    return pages;
+  })();
+  return cachedPages;
+};

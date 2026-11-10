@@ -1,6 +1,7 @@
 ---
 import NavList from './NavList.astro';
 import Icon from '../ui/Icon.astro';
+import ApiMethodBadge from '../api/ApiMethodBadge.astro';
 import { type NavNode } from '../../lib/nav';
 
 interface Props {
@@ -28,6 +29,7 @@ const indent = ['', 'pl-3', 'pl-6', 'pl-9'][Math.min(level, 3)];
   </details>
 ) : (
   <a href={node.url} aria-current={node.url === current ? 'page' : undefined} class:list={['nav-link group flex w-full items-center leading-tight transition duration-150 ease-out', level === 0 ? 'mt-1 mb-1 px-3 pt-4 pb-0.5 text-xl font-light text-neutral-text' : `mb-1 py-0.5 pr-[0.675rem] ${size} ${indent} pt-1 ${node.url === current ? 'font-semibold text-brand-primary' : 'font-light text-neutral-text-secondary hover:text-neutral-text'}`]}>
+    {node.method && <span class="mr-2"><ApiMethodBadge method={node.method} /></span>}
     <span class="min-w-0 flex-1" style="overflow-wrap:anywhere">{node.title}</span>
   </a>
 ))}

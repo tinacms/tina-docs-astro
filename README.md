@@ -6,7 +6,7 @@ A documentation template on Astro with TinaCMS visual editing. The public site i
 
 ## Which template?
 
-Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the API reference embed or the site-config colour fields.
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js or the site-config colour fields.
 
 ## Quick start
 
@@ -69,6 +69,18 @@ On Vercel, a docs URL requested with `Accept: text/markdown` returns the page's 
 
 The Node adapter and other static hosts serve HTML only for those requests and keep the `.md` URLs.
 
+## API reference
+
+Moving from `tina-docs`? Copy `content/apiSchema/*.json` and your navigation file as they are.
+
+- **Schemas**: add a Swagger 2.0 or OpenAPI 3.x JSON document in **API Schema** (`content/apiSchema`). The admin refuses to save text the build would reject.
+- **Embed**: `<apiReference schemaFile="Swagger-Petstore.json" />` shows every endpoint; `schemaFile="Swagger-Petstore.json|POST:/pet"` shows one (the method is case-insensitive). Parameters, request bodies and responses are plain HTML; nested schemas and responses are native `<details>`, so no JavaScript runs. An embed with nothing chosen renders nothing on the site and shows a "Choose a schema" hint in the admin.
+- **Navigation**: add an `API Tab` with a **Group of API References** (a schema, a tag and the endpoints to list) and an optional `documentSubMenu` of docs pages. The sidebar shows each endpoint with a method badge.
+- **Endpoint pages**: each endpoint listed in a group gets a page at `/docs/api-documentation/<tag>/<method>-<path>` (for example `/docs/api-documentation/pet/post-pet-petid-uploadimage`), made at build time, with a `.md` version, search and a sitemap entry. These URLs match `tina-docs`. `/api/process-api-docs` and the other `/api/*` routes are not ported: the build replaces the first, and build-time reads plus the admin's own Tina client replace the rest. Add or remove an endpoint and the next build creates or removes its page.
+- **Write your own endpoint page**: a docs page at an endpoint's URL replaces the generated one. Pages migrated from `tina-docs` with `auto_generated: true` do this too, so delete them unless you edited them.
+- **Broken references fail the build**: a schema, endpoint or tag that no longer exists makes `astro build` fail with a message naming the schema file, the page or navigation document that uses it, and the problem. Deleting an API Schema document that pages still use has the same effect; the admin does not warn about it. Under `astro dev`, a full-page load of an affected page shows Astro's error page, while the live preview in `/admin` shows an inline error box and renders the rest of the page.
+- **Schema size**: there is no limit or paging. A very large schema makes a long "All routes" page; closed `<details>` keep it readable, but pick one endpoint per embed when you can.
+
 ## Last updated from GitHub
 
 Each docs page can show "Last updated by Jane Doe 3 days ago. See history", taken from the latest commit that touched the page's file. It replaces the "Last Edited" line on that page. The lookup runs at build time (at most two GitHub API calls per page) and ships no client JavaScript.
@@ -93,7 +105,7 @@ The look is ported from `tina-docs` at the baseline commit: the header, sidebar 
 
 Intentional differences from `tina-docs`:
 
-- The header tabs come from the navigation document. The sample has `Docs` and `Template`; tina-docs has `Docs` and `API`, and the API tab needs the API-schema collection, which is not ported. Tabs are links to the first page of each tab, so focusing a tab does not select it the way tina-docs' Radix tabs do.
+- The header tabs come from the navigation document. The sample has `Docs`, `Template` and `API`. Tabs are links to the first page of each tab, so focusing a tab does not select it the way tina-docs' Radix tabs do.
 - A language link sits next to the call-to-action buttons (and in the three-dot menu on small screens) when a translation exists.
 - On small screens the theme toggle sits at the bottom of the menu drawer; tina-docs shows none there.
 - The search dialog is a native `<dialog>`; it has no arrow-key result navigation.
@@ -104,11 +116,12 @@ Intentional differences from `tina-docs`:
 - There is no footer: `tina-docs` has none.
 - Fonts (Inter, Roboto Flex) are self-hosted from `@fontsource` packages rather than `next/font`.
 - The reference's dev-only indicator badges are not reproduced.
+- The API reference is static HTML, made at build time. There is no "schema / example" toggle (no synthesised examples), descriptions are plain text, and endpoint pages come from the next build, not from a save hook (see [API reference](#api-reference)).
 
 ## Not supported
 
 - Hosting under a sub-path (`base`).
-- The API-schema collection, the API reference embed and the `/api/*` routes.
+- YAML schemas, external `$ref`s, Swagger 1.x, security schemes, "try it" requests and Markdown inside OpenAPI descriptions.
 
 ## Porting from `tina-docs`
 
@@ -117,20 +130,21 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | Item | Status | Reason |
 | --- | --- | --- |
 | `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
-| `auto_generated` field on `docs` | Not ported | Marks API-generated pages, which need the API-schema collection; nothing here reads it |
-| `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
+| `auto_generated` field on `docs` | Not ported | Endpoint pages are made at build time, so nothing marks them; a migrated page that still has the field indexes fine |
+| `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` and `apiTab` | Same `apiTab`, `documentSubMenu` and `groupOfApiReferences` template names, so a `tina-docs` navigation file loads unchanged |
 | `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
 | `seo-information` field | Kept | Title and description have the `n/70` and `n/150` character counter (`text-input-with-count`) |
 | `image-metadata` fields | Kept | The shared `src`, `width`, `height`, `alt` group; the `image-with-metadata` field records width and height when you pick an image (SVGs are stored without dimensions) |
-| `API-schema` collection | Deferred | Needs Next API routes |
+| `API-schema` collection | Kept as `apiSchema` | Same file shape, so `content/apiSchema/*.json` copies across; a textarea replaces the file-upload field |
 | Embeds: accordion, accordionBlock, Callout, cardGrid, codeTabs, fileStructure, imageEmbed, recipe, scrollShowcase, typeDefinition, youtube | Kept | Astro components |
-| Embed: apiReference | Deferred | Needs the API-schema collection |
+| Embed: apiReference | Kept | An Astro component that renders static HTML; same `schemaFile` value format |
 | Field: `monaco-code-editor` | Ported | Code Tabs and Recipe code, loaded from the CDN only when a code field is on screen; a plain textarea on touch devices or if the CDN fails. Light theme, JavaScript highlighting for every language (as in tina-docs) |
 | Fields: `file-structure`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Ported | In `tina/admin-fields/`, admin only; icons are inline SVG |
-| Field: `file-upload` (OpenAPI JSON) | Ported, not wired | Component and parser are in `tina/admin-fields/`; the API-schema collection (#33) sets it as its field's component |
-| Field: `api-reference-selector` | Deferred | Imports Next app code |
-| Routes: `process-api-docs`, `export-md`, `exports` | Not ported | Next API routes |
+| Field: `file-upload` (OpenAPI JSON) | Ported, not wired | Component and parser are in `tina/admin-fields/`; the API Schema collection uses a plain textarea instead, with the build's own `parse()` as its validation |
+| Field: `api-reference-selector` | Kept as two admin-only pickers (`tina/fields/api-fields.tsx`) | Plain React and native controls; they read schemas with the admin's Tina client |
+| Routes: `process-api-docs`, `api-schema`, `list-api-schemas`, `get-tag-api-schema` | Replaced | Build-time pages and the admin's Tina client do their jobs; nothing writes files on save |
+| Routes: `export-md`, `exports` | Not ported | Next API routes |
 | `alias`, `previous`, `next` fields, locale collections | Additions | Exist in `tinacms/docs`, not `tina-docs` |
 | `cmsUsageWarning` | Addition, not included | From `tinacms/docs`; a banner tied to that site's hosting, not part of a template |
 | `property table` embed | Addition, not included | From `tinacms/docs`; `typeDefinition` covers property tables |
