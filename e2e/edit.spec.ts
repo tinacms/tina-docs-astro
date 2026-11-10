@@ -262,11 +262,14 @@ const withEdited = async (
   }
 };
 
+// Reload loops run apiTab more than once, and Tina remembers edit mode, so the
+// button is only there the first time: use maybeEnterEditMode, never a bare
+// click, which waits for a button that never comes until the test times out.
 const apiTab = async (page: Page) => {
   // A hash-only navigation would keep the form that is already open
   await page.goto('about:blank');
   await page.goto(enNav);
-  await enterEditMode(page);
+  await maybeEnterEditMode(page);
   await page.getByText('API Tab', { exact: true }).first().click();
 };
 
@@ -720,7 +723,7 @@ test.describe('apiReference embed', () => {
 const openEmbedPicker = async (page: Page, doc: string) => {
   await page.goto(`/admin/index.html#/collections/edit/docs/${doc}`);
   await page.reload();
-  await enterEditMode(page);
+  await maybeEnterEditMode(page);
   await page.getByText('API Reference', { exact: true }).click();
   await expect(page.locator('select').first()).toBeVisible();
 };
@@ -837,7 +840,7 @@ test.describe('API picker states', () => {
       await expect(async () => {
         await page.goto(enNav);
         await page.reload();
-        await enterEditMode(page);
+        await maybeEnterEditMode(page);
         await page.getByText('API Tab', { exact: true }).first().click();
         await page.getByText('🔌 items (fixture-api.json)').click();
         await expect(

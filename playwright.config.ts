@@ -42,8 +42,8 @@ export default defineConfig({
       url: 'http://localhost:4413/docs',
       // On CI, put the dev-server and Tina output (reindex, restart, optimise)
       // in the log so a failed run can be explained.
-      stdout: process.env.CI ? 'pipe' : 'ignore',
-      stderr: 'pipe',
+      stdout: process.env.CI ? ('pipe' as const) : ('ignore' as const),
+      stderr: 'pipe' as const,
       reuseExistingServer: !process.env.CI,
       timeout: 180000,
     },
