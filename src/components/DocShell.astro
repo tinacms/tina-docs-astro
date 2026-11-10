@@ -2,6 +2,7 @@
 import Icon from './ui/Icon.astro';
 import Toc from './layout/Toc.astro';
 import Base from '../layouts/Base.astro';
+import type { ColorScheme } from '../lib/site-colors';
 import type { ApiSchema } from '../lib/api-schema';
 import type { Locale } from '../lib/locales';
 import type { NavData } from '../lib/nav';
@@ -27,6 +28,7 @@ interface Props {
   ogImage?: string | null;
   siteUrl: string;
   theme: string;
+  colorScheme?: ColorScheme | null;
   markdownUrl: string;
   alternates: Partial<Record<Locale, string>>;
   canonical: string;

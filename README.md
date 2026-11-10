@@ -6,7 +6,7 @@ A documentation template on Astro with TinaCMS visual editing. The public site i
 
 ## Which template?
 
-Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js or the site-config colour fields.
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js.
 
 ## Quick start
 
@@ -132,8 +132,8 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 | `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
 | `auto_generated` field on `docs` | Not ported | Endpoint pages are made at build time, so nothing marks them; a migrated page that still has the field indexes fine |
 | `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` and `apiTab` | Same `apiTab`, `documentSubMenu` and `groupOfApiReferences` template names, so a `tina-docs` navigation file loads unchanged |
-| `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
-| `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
+| `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); a Colour Scheme group under Theme (see `site-config` below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
+| `site-config` collection | Merged into `settings` as `colorScheme` | Same field names (`siteColors`, `customColorToggle`, `leftSidebarBackground`), written as one inline `<style>` override on top of the selected theme in light and dark mode. Dropped: `primaryVia` / `secondaryVia` (gradients are two-stop) and `docsConfig` (duplicates the Settings title) |
 | `seo-information` field | Kept | Title and description have the `n/70` and `n/150` character counter (`text-input-with-count`) |
 | `image-metadata` fields | Kept | The shared `src`, `width`, `height`, `alt` group; the `image-with-metadata` field records width and height when you pick an image (SVGs are stored without dimensions) |
 | `API-schema` collection | Kept as `apiSchema` | Same file shape, so `content/apiSchema/*.json` copies across; a textarea replaces the file-upload field |

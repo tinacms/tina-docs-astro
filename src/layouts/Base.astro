@@ -8,6 +8,7 @@ import { navWrapper } from '../lib/islands';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
 import type { NavData } from '../lib/nav';
+import { type ColorScheme, siteColorsCss } from '../lib/site-colors';
 import '../styles/global.css';
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   schemas?: ApiSchema[];
   siteTitle?: string;
   theme?: string;
+  /** Settings `colorScheme`: custom colours written as one inline `<style>` in `<head>`. */
+  colorScheme?: ColorScheme | null;
   markdownUrl?: string;
   alternates?: Partial<Record<Locale, string>>;
   canonical?: string;
@@ -39,6 +42,7 @@ const {
   schemas = [],
   siteTitle = '',
   theme = 'default',
+  colorScheme,
   markdownUrl,
   alternates = {},
   canonical,
@@ -47,6 +51,7 @@ const {
   socialTitle = title,
   twitterSite,
 } = Astro.props;
+const colorsCss = siteColorsCss(colorScheme);
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
 // og:url and og:type describe a page, so they need an absolute canonical URL.
@@ -78,6 +83,7 @@ const pageUrl =
       <link rel="alternate" hreflang={key} href={alternates[key]} />
     ))}
     <meta data-pagefind-filter="locale[content]" content={locale} />
+    {colorsCss && <style is:inline data-site-colors set:html={colorsCss} />}
     <script is:inline define:vars={{ theme }}>
       (function () {
         var root = document.documentElement;
@@ -97,7 +103,7 @@ const pageUrl =
         <div class="relative flex w-full flex-col pb-2">
           <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
           <div class="mx-auto flex w-full max-w-[2560px] flex-col gap-4 md:flex-row md:p-4">
-            <aside class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
+            <aside data-site-sidebar class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
               <TinaIsland name="nav" wrapper={navWrapper} params={{ locale, current }}>
                 <Sidebar nav={nav} schemas={schemas} locale={locale} current={current} />
               </TinaIsland>
