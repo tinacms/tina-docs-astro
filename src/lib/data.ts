@@ -6,6 +6,7 @@ import type {
   NavigationBarQuery,
   NavigationBarZhQuery,
 } from '../../tina/__generated__/types';
+import { type ApiSchema, ApiSchemaError, parse } from './api-schema';
 import { type Locale, locales } from './locales';
 import type { NavData } from './nav';
 
@@ -73,3 +74,49 @@ export const navOf = (
     : 'navigationBarZh' in data
       ? data.navigationBarZh
       : undefined;
+
+/**
+ * Reads and parses every API Schema document. Strict (the build) fails on the
+ * first that does not parse; lenient (islands) keeps a placeholder carrying the
+ * parse error, so the preview shows it inline.
+ */
+async function readApiSchemas(lenient: boolean): Promise<ApiSchema[]> {
+  const schemas: ApiSchema[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const { data } = await client.queries.apiSchemaConnection({
+      first: 100,
+      after,
+    });
+    const connection = data.apiSchemaConnection;
+    for (const edge of connection.edges ?? []) {
+      const node = edge?.node;
+      if (!node) continue;
+      const path = node._sys.relativePath;
+      try {
+        schemas.push(parse(path, node.apiSchema ?? ''));
+      } catch (error) {
+        if (!lenient || !(error instanceof ApiSchemaError)) throw error;
+        schemas.push({ path, endpoints: [], error: error.message });
+      }
+    }
+    if (!connection.pageInfo.hasNextPage) return schemas;
+    after = connection.pageInfo.endCursor;
+  }
+}
+
+let cachedSchemas: Promise<ApiSchema[]> | undefined;
+
+/**
+ * Parsed API schemas for page rendering. Cached only in the static build
+ * (`import.meta.env.PROD`); under `astro dev` it reads fresh every time.
+ * Never use this from an island route: that runs on demand in production too.
+ */
+export const getApiSchemas = (): Promise<ApiSchema[]> => {
+  if (!import.meta.env.PROD) return readApiSchemas(false);
+  cachedSchemas ??= readApiSchemas(false);
+  return cachedSchemas;
+};
+
+/** Always reads fresh. The island route's `fetch` uses only this, so previews are never stale. */
+export const getApiSchemasFresh = () => readApiSchemas(true);

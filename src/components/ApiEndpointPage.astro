@@ -1,0 +1,88 @@
+---
+import ApiEndpoint from './api/ApiEndpoint.astro';
+import DocShell from './DocShell.astro';
+import CopyMenu from './layout/CopyMenu.astro';
+import { getApiSchemas, getNav, getSettings, navOf } from '../lib/data';
+import { endpointTitle } from '../lib/api-schema';
+import type { EndpointPage } from '../lib/api-pages';
+import { navPages, navTree, trailOf } from '../lib/nav';
+
+/**
+ * A generated endpoint page. Same shell as a docs page, but no body edit island
+ * (there is no file to edit) and no last-updated line.
+ */
+interface Props {
+  page: EndpointPage;
+}
+
+const { page } = Astro.props;
+const { locale, url, endpoint } = page;
+
+const [{ data: navData }, settings, schemas] = await Promise.all([
+  getNav(locale),
+  getSettings(),
+  getApiSchemas(),
+]);
+const nav = navOf(navData);
+if (!nav) throw new Error(`Navigation for "${locale}" could not be loaded`);
+
+const heading = endpointTitle(endpoint);
+const tree = navTree(nav, locale, url, schemas);
+const trail = trailOf(tree, url) ?? [heading];
+const pages = navPages(tree);
+const index = pages.findIndex((entry) => entry.url === url);
+const site = settings.data.settings.siteUrl?.replace(/\/$/, '') ?? '';
+const handle = settings.data.settings.social?.twitterHandle?.trim();
+const twitterSite =
+  handle && !handle.includes('/') ? `@${handle.replace(/^@/, '')}` : undefined;
+const description = (endpoint.description ?? endpoint.summary)
+  ?.replace(/\s+/g, ' ')
+  .trim();
+const markdownUrl = `${url}.md`;
+const toc = [
+  endpoint.parameters.length > 0 && {
+    id: 'parameters',
+    text: 'Parameters',
+    level: 2 as const,
+  },
+  endpoint.requestBody && {
+    id: 'request-body',
+    text: 'Request body',
+    level: 2 as const,
+  },
+  endpoint.responses.length > 0 && {
+    id: 'responses',
+    text: 'Responses',
+    level: 2 as const,
+  },
+].filter((entry) => entry !== false && entry !== undefined);
+---
+<DocShell
+  title={`${heading} | ${settings.data.settings.seoDefaultTitle ?? ''}`}
+  socialTitle={heading}
+  description={description || settings.data.settings.description || undefined}
+  twitterSite={twitterSite}
+  locale={locale}
+  current={url}
+  nav={nav}
+  schemas={schemas}
+  siteTitle={settings.data.settings.title ?? ''}
+  ogImage={settings.data.settings.defaultOGImage}
+  siteUrl={site}
+  theme={settings.data.settings.selectedTheme ?? 'default'}
+  markdownUrl={markdownUrl}
+  alternates={{}}
+  canonical={`${site}${url}`}
+  trail={trail}
+  previous={pages[index - 1]}
+  next={index >= 0 ? pages[index + 1] : undefined}
+  toc={toc}
+>
+  <div class="flex w-full flex-row items-center justify-between gap-2">
+    <h1 class="my-4 font-heading text-4xl text-brand-primary">{heading}</h1>
+    <CopyMenu markdownUrl={markdownUrl} />
+  </div>
+  <div class="doc-body mt-4 font-body font-light leading-normal tracking-normal">
+    <ApiEndpoint endpoint={endpoint} page />
+  </div>
+</DocShell>

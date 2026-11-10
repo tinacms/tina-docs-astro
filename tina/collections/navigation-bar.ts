@@ -1,4 +1,5 @@
 import type { Collection, Template } from 'tinacms';
+import type { FieldComponent } from '../fields/types';
 
 const itemTemplate = (docsCollection: string): Template => ({
   name: 'item',
@@ -41,6 +42,74 @@ const submenuTemplate = (templates: Template[], level: number): Template => ({
   ],
 });
 
+/** Same template names and shapes as tina-docs, so its navigation loads unchanged. */
+const apiTabTemplate = (
+  docsCollection: string,
+  apiGroupComponent?: FieldComponent
+): Template => ({
+  name: 'apiTab',
+  label: 'API Tab',
+  fields: [
+    { name: 'title', label: 'Title Label', type: 'string' },
+    {
+      name: 'supermenuGroup',
+      label: 'Supermenu Group',
+      type: 'object',
+      list: true,
+      templates: [
+        {
+          name: 'documentSubMenu',
+          label: 'Document Sub Menu',
+          ui: {
+            itemProps: (item) => ({
+              label: `🗂️ ${item?.title ?? 'Unnamed Menu Group'}`,
+            }),
+          },
+          fields: [
+            { name: 'title', label: 'Name', type: 'string' },
+            {
+              name: 'items',
+              label: 'Page',
+              type: 'object',
+              list: true,
+              templates: [itemTemplate(docsCollection)],
+            },
+          ],
+        },
+        {
+          name: 'groupOfApiReferences',
+          label: 'Group of API References',
+          ui: {
+            itemProps: (item) => ({
+              label: `🔌 ${apiGroupLabel(item?.apiGroup)}`,
+            }),
+          },
+          fields: [
+            {
+              name: 'apiGroup',
+              label: 'API Group',
+              type: 'string',
+              description:
+                'Pick a schema, then a tag, then the endpoints to list in the sidebar.',
+              ui: { component: apiGroupComponent },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+/** List label for a stored `apiGroup` JSON string. */
+const apiGroupLabel = (value: unknown) => {
+  try {
+    const group = JSON.parse(String(value));
+    return group.tag ? `${group.tag} (${group.schema})` : 'Unnamed API group';
+  } catch {
+    return 'Unnamed API group';
+  }
+};
+
 const buttonFields = (name: string, label: string) => ({
   name,
   label,
@@ -70,7 +139,8 @@ export const createNavigationCollection = (
   name: string,
   label: string,
   path: string,
-  docsCollection: string
+  docsCollection: string,
+  apiGroupComponent?: FieldComponent
 ): Collection => {
   const item = itemTemplate(docsCollection);
   const third = submenuTemplate([item], 3);
@@ -128,6 +198,7 @@ export const createNavigationCollection = (
               },
             ],
           },
+          apiTabTemplate(docsCollection, apiGroupComponent),
         ],
       },
       {

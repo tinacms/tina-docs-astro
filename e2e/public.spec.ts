@@ -1,7 +1,185 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
-test('docs page ships no bridge request, form payload or React', async ({
+test('mermaid code blocks render as diagrams in light and dark', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/diagrams');
+  const diagrams = page.locator('[data-mermaid]');
+  await expect(diagrams.first()).toBeVisible();
+  const total = await diagrams.count();
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+  await expect(page.locator('[data-mermaid-source]:visible')).toHaveCount(0);
+  const nodeFill = () =>
+    page
+      .locator('[data-mermaid-output] svg .node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
+  await expect(page.locator('[data-mermaid-output] svg')).toHaveCount(total);
+});
+
+test('diagrams have an accessible name and description', async ({ page }) => {
+  await page.goto('/docs/guides/diagrams');
+  const graphic = page.locator('[data-mermaid-output] svg').first();
+  await expect(graphic).toHaveAccessibleName('Diagram');
+  await expect(graphic).toHaveAccessibleDescription(/flowchart TD/);
+  const results = await new AxeBuilder({ page })
+    .include('[data-mermaid]')
+    .analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical'
+  );
+  expect(serious.map((v) => v.id)).toEqual([]);
+});
+
+test('identical diagrams keep unique ids after a theme change', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/diagrams');
+  const graphics = page.locator('[data-mermaid-output] svg');
+  const total = await page.locator('[data-mermaid]').count();
+  await expect(graphics).toHaveCount(total);
+  const root = page.locator('html');
+  // Light to dark and back restores the light diagrams from the cache.
+  const nodeFill = () =>
+    graphics
+      .last()
+      .locator('.node rect')
+      .first()
+      .evaluate((rect) => getComputedStyle(rect).fill);
+  await root.evaluate((el) => el.classList.add('dark'));
+  await expect.poll(nodeFill).toBe('rgb(31, 32, 32)');
+  await root.evaluate((el) => el.classList.remove('dark'));
+  await expect.poll(nodeFill).toBe('rgb(236, 236, 255)');
+  await expect(graphics).toHaveCount(total);
+  const ids = await page
+    .locator('[data-mermaid] [id]')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('a diagram shows a placeholder until Mermaid loads', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/mermaid\.core\./, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/docs/guides/diagrams');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'loading');
+  await expect(diagram.locator('pre')).toBeHidden();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '256px'
+  );
+  release();
+  await expect(diagram.locator('svg')).toBeVisible();
+  await expect(diagram.locator('[data-mermaid-output]')).toHaveCSS(
+    'min-height',
+    '0px'
+  );
+});
+
+test('a diagram falls back to code when Mermaid fails to load', async ({
+  page,
+}) => {
+  await page.route(/\/mermaid\.core\./, (route) => route.abort());
+  await page.goto('/docs/guides/diagrams');
+  const diagram = page.locator('[data-mermaid]').first();
+  await expect(diagram).toHaveAttribute('data-mermaid-state', 'failed');
+  await expect(diagram.locator('pre')).toBeVisible();
+});
+
+test('a diagram stays as code without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/docs/guides/diagrams');
+  await expect(page.locator('[data-mermaid] pre').first()).toBeVisible();
+  await context.close();
+});
+
+test('a page without a diagram requests no Mermaid code', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', async (response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(await response.text());
+    }
+  });
+  await page.goto('/docs/guides/search');
+  await page.waitForLoadState('networkidle');
+  expect(await page.locator('[data-mermaid]').count()).toBe(0);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(scripts.some((source) => source.includes('flowchart'))).toBe(false);
+});
+
+test('invalid mermaid source stays visible as code', async ({ page }) => {
+  await page.route('**/docs/guides/search', async (route) => {
+    const response = await route.fetch();
+    const diagram =
+      '<div data-mermaid id="bad"><pre data-mermaid-source>not a diagram ((((</pre><div data-mermaid-output></div></div>';
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace('</main>', `${diagram}</main>`),
+    });
+  });
+  await page.goto('/docs/guides/search');
+  await expect(page.locator('#bad')).toHaveAttribute(
+    'data-mermaid-state',
+    'failed'
+  );
+  await expect(page.locator('#bad pre')).toBeVisible();
+  await expect(page.locator('#bad svg')).toHaveCount(0);
+  await expect(page.getByText('Syntax error in text')).toHaveCount(0);
+});
+
+test('LLM links prompt with the public Markdown URL', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  await page.locator('[data-copy-toggle]').click();
+  const markdown = new URL('/docs/guides/embeds.md', page.url()).href;
+  for (const [name, host] of [
+    [/Open in ChatGPT/, 'chatgpt.com'],
+    [/Open in Claude/, 'claude.ai'],
+  ] as const) {
+    const href = await page.getByRole('link', { name }).getAttribute('href');
+    const url = new URL(href ?? '');
+    expect(url.host).toBe(host);
+    expect(url.searchParams.get('q')).toContain(markdown);
+  }
+});
+
+test('choosing a Copy menu item closes the menu and resets its state', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  const expectClosed = async () => {
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  };
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /Open in Claude/ }).click();
+  await (await popup).close();
+  await expectClosed();
+
+  await toggle.click();
+  await panel.getByRole('button', { name: /Copy page/ }).click();
+  await expectClosed();
+});
+
+test('docs page ships no bridge request, form payload, React or Monaco', async ({
   page,
 }) => {
   const scripts: string[] = [];
@@ -17,6 +195,7 @@ test('docs page ships no bridge request, form payload or React', async ({
   expect(requests.some((url) => url.includes('/admin/bridge.js'))).toBe(false);
   expect(await page.locator('[data-tina-form]').count()).toBe(0);
   expect(scripts.some((source) => /react(-dom)?\b/i.test(source))).toBe(false);
+  expect(scripts.some((source) => /monaco/i.test(source))).toBe(false);
 });
 
 test('every shipped embed renders on the fixture page', async ({ page }) => {
@@ -31,6 +210,7 @@ test('every shipped embed renders on the fixture page', async ({ page }) => {
   await expect(
     page.locator('main img[src="/favicon.svg"]').first()
   ).toBeVisible();
+  await expect(page.locator('.api-reference .api-endpoint')).toHaveCount(1);
 });
 
 test('search finds a known phrase in the current locale only', async ({
@@ -84,12 +264,33 @@ test('alias and settings redirects land on the target page', async ({
   expect(rules).toContain('/docs/start /docs/getting-started/installation');
 });
 
+test('robots.txt allows crawlers and advertises a working sitemap index', async ({
+  request,
+}) => {
+  const response = await request.get('/robots.txt', { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/plain');
+  const body = await response.text();
+  expect(body).toContain('User-agent: *');
+  expect(body).toContain('Allow: /');
+  expect(body).not.toContain('Disallow');
+  const sitemapLines = body.split('\n').filter((l) => l.startsWith('Sitemap:'));
+  expect(sitemapLines).toHaveLength(1);
+  const url = new URL(sitemapLines[0].slice('Sitemap:'.length).trim());
+  expect(url.protocol).toMatch(/^https?:$/);
+  expect(url.pathname).toBe('/sitemap-index.xml');
+  // The fixture site URL is not the test server's origin, so fetch by path.
+  const index = await request.get(url.pathname);
+  expect(index.status()).toBe(200);
+  expect(await index.text()).toContain('sitemap-0.xml');
+});
+
 test('every docs page is available as Markdown', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(10);
+  expect(urls).toHaveLength(19);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -176,7 +377,7 @@ test('the header tab bar marks the section of the current page', async ({
 }) => {
   await page.goto('/docs/getting-started/installation');
   const tabs = page.getByRole('navigation', { name: 'Sections' }).locator('a');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   const state = (index: number) =>
     tabs.nth(index).evaluate((el) => ({
       current: el.getAttribute('aria-current'),
@@ -199,7 +400,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(11);
+  expect(pages).toHaveLength(20);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {
@@ -262,4 +463,502 @@ test('the 404 page keeps the English sidebar', async ({ page }) => {
   const sidebar = page.locator('aside');
   await expect(sidebar.locator('a').first()).toBeVisible();
   await expect(sidebar).not.toContainText('简介');
+});
+
+const metaValues = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .evaluateAll((els) => els.map((el) => el.getAttribute('content') ?? ''));
+
+test('seo.description wins and is escaped in all three description tags', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/deploying');
+  const expected = 'Deploy a "static" site or a <Node> host.';
+  for (const selector of [
+    'meta[name="description"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+  ]) {
+    expect(await metaValues(page, selector)).toEqual([expected]);
+  }
+  const source = await (
+    await page.request.get('/docs/guides/deploying')
+  ).text();
+  expect(source).toContain('Deploy a &quot;static&quot; site');
+});
+
+test('a page without seo.description gets a plain-text excerpt', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/search');
+  const prefix =
+    'Search uses Pagefind, built after astro build. Try the phrase quokka harbour lantern to find this page.';
+  for (const selector of [
+    'meta[name="description"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+  ]) {
+    const [value] = await metaValues(page, selector);
+    expect(Array.from(value).length).toBeLessThanOrEqual(140);
+    expect(value.startsWith(prefix)).toBe(true);
+    expect(value).not.toMatch(/[*`#<]/);
+  }
+});
+
+test('an embed-only page falls back to the site description', async ({
+  page,
+}) => {
+  await page.goto('/docs/zh/guides/embeds');
+  expect(await metaValues(page, 'meta[name="description"]')).toEqual([
+    'Content for the end-to-end tests',
+  ]);
+  expect(await metaValues(page, 'meta[property="og:description"]')).toEqual([
+    'Content for the end-to-end tests',
+  ]);
+});
+
+test('a long Chinese excerpt is cut at punctuation within 140 characters', async ({
+  page,
+}) => {
+  await page.goto('/docs/zh');
+  const [description] = await metaValues(page, 'meta[name="description"]');
+  const chars = Array.from(description);
+  expect(chars.length).toBeLessThanOrEqual(140);
+  expect(description.endsWith('…')).toBe(true);
+  expect(description).toContain('纯文本构建');
+  expect(chars.at(-2)).toMatch(/[。，；！？、]/);
+});
+
+test('docs pages emit the Open Graph and Twitter tag set', async ({ page }) => {
+  await page.goto('/docs/guides/search');
+  const one = async (selector: string) => {
+    const values = await metaValues(page, selector);
+    expect(values).toHaveLength(1);
+    return values[0];
+  };
+  expect(await one('meta[property="og:title"]')).toBe('Search');
+  expect(await one('meta[name="twitter:title"]')).toBe('Search');
+  expect(await one('meta[property="og:type"]')).toBe('article');
+  expect(await one('meta[property="og:site_name"]')).toBe('Fixture Docs');
+  expect(await one('meta[name="twitter:card"]')).toBe('summary_large_image');
+  expect(await one('meta[name="twitter:site"]')).toBe('@fixturedocs');
+  expect(await metaValues(page, 'meta[name="twitter:image"]')).toHaveLength(0);
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute('href');
+  expect(await one('meta[property="og:url"]')).toBe(canonical);
+});
+
+test('the 404 page emits no page-level social tags and a summary card', async ({
+  page,
+}) => {
+  await page.goto('/this-page-does-not-exist');
+  expect(await metaValues(page, 'meta[property="og:title"]')).toEqual([
+    'Page not found',
+  ]);
+  expect(await metaValues(page, 'meta[name="twitter:title"]')).toEqual([
+    'Page not found',
+  ]);
+  expect(await metaValues(page, 'meta[property="og:site_name"]')).toEqual([
+    'Fixture Docs',
+  ]);
+  expect(await metaValues(page, 'meta[name="twitter:card"]')).toEqual([
+    'summary',
+  ]);
+  for (const selector of [
+    'meta[property="og:url"]',
+    'meta[property="og:type"]',
+    'meta[property="og:description"]',
+    'meta[name="twitter:description"]',
+    'meta[name="description"]',
+  ]) {
+    expect(await metaValues(page, selector)).toHaveLength(0);
+  }
+});
+
+test('without GitHub variables a docs page has no last-updated line', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('[data-last-updated]')).toHaveCount(0);
+});
+
+// --- API reference ---------------------------------------------------------
+
+const allRoutes = '/docs/api-documentation/all-routes';
+const endpointPage = '/docs/api-documentation/items/post-items';
+
+test('the all-routes page lists every endpoint with its parameters and responses', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const endpoints = page.locator('.api-endpoint');
+  await expect(endpoints).toHaveCount(6);
+  const list = endpoints.first();
+  await expect(list.getByRole('heading', { level: 3 })).toContainText('/items');
+  await expect(list).toContainText('List items');
+  await expect(list).toContainText('limit');
+  await expect(list).toContainText('integer (int32)');
+  await expect(list).toContainText('header parameters');
+  await expect(list).toContainText('Unexpected error');
+  // Path-item parameter on the DELETE, and the GET's override of it
+  await expect(endpoints.nth(3)).toContainText('Shared item id');
+  await expect(endpoints.nth(2)).toContainText('Overridden item id');
+  await expect(endpoints.nth(2)).not.toContainText('Shared item id');
+  // $ref'd request body and response
+  await expect(endpoints.nth(1)).toContainText('application/json');
+  await expect(endpoints.nth(1)).toContainText('Item not found');
+});
+
+test('an embed naming one endpoint renders just that one, method in any case', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/overview');
+  await expect(page.locator('.api-endpoint')).toHaveCount(1);
+  await expect(page.locator('.api-endpoint h3')).toContainText('GET');
+  await expect(page.locator('.api-endpoint h3')).toContainText('/items');
+});
+
+test('nested schemas and responses are details that toggle by keyboard, with or without JavaScript', async ({
+  browser,
+}) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled });
+    const page = await context.newPage();
+    await page.goto(allRoutes);
+    const post = page.locator('.api-endpoint').nth(1);
+    const nested = post
+      .locator('details')
+      .filter({ hasText: 'Show properties' });
+    expect(await nested.count()).toBeGreaterThan(1);
+    await expect(nested.first()).not.toHaveAttribute('open', '');
+    const ok = page.locator('.api-endpoint').first().locator('details').first();
+    await expect(ok).toHaveAttribute('open', '');
+    const fallback = page
+      .locator('.api-endpoint')
+      .first()
+      .locator('details')
+      .last();
+    await expect(fallback).toContainText('default');
+    await expect(fallback).not.toHaveAttribute('open', '');
+    // Enter on a focused summary toggles it (native behaviour)
+    const summary = nested.first().locator('summary').first();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(nested.first()).toHaveAttribute('open', '');
+    await context.close();
+  }
+});
+
+test('long property names wrap on a phone, in light and dark, nested one and two levels deep', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    const long = page.locator('.api-endpoint code', {
+      hasText: 'equipmentSafeWorkingDistanceBritishStandard',
+    });
+    // One name at the owner level, one inside owner.address
+    await expect(long).toHaveCount(2);
+    for (const code of await long.all()) {
+      const fits = await code.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth + 1
+        );
+      });
+      expect(fits, `a long name fits (dark: ${dark})`).toBe(true);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  }
+});
+
+test('long type and format text wraps on a phone, in light and dark: parameter, property and nested rows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const dark of [false, true]) {
+    await page.goto(endpointPage);
+    await page.evaluate((on) => {
+      document.documentElement.classList.toggle('dark', on);
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    }, dark);
+    // Nothing inside the endpoint passes the viewport or is clipped by its parent
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('.api-endpoint *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > window.innerWidth + 0.5;
+        })
+        .map(
+          (el) =>
+            `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 40)}`
+        )
+    );
+    expect(clipped, `nothing passes the viewport (dark: ${dark})`).toEqual([]);
+    // The whole type text, including `[]`, is laid out inside its row
+    for (const text of [
+      'GroundBorneComplianceTablePageReceiverVM[]',
+      `string (uuid-${'x'.repeat(60)})`,
+    ]) {
+      const spans = page.locator('.api-endpoint span.font-mono', {
+        hasText: text,
+      });
+      expect(await spans.count(), `${text} is on the page`).toBeGreaterThan(0);
+      for (const span of await spans.all()) {
+        const fits = await span.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.right <= window.innerWidth &&
+            el.scrollWidth <= el.clientWidth + 1
+          );
+        });
+        expect(fits, `${text} fits (dark: ${dark})`).toBe(true);
+      }
+    }
+  }
+});
+
+test('parameter rows are inset from the card border', async ({ page }) => {
+  await page.goto(allRoutes);
+  const list = page
+    .locator('.api-endpoint')
+    .filter({ hasText: 'Parameters' })
+    .locator('ul')
+    .first();
+  const inset = await list.evaluate((ul) => {
+    const row = ul.querySelector('li')?.getBoundingClientRect();
+    return row ? row.left - ul.getBoundingClientRect().left : -1;
+  });
+  expect(inset).toBeGreaterThanOrEqual(12);
+});
+
+test('a property written as allOf around one $ref shows the referenced type and enum', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const status = page
+    .locator('.api-endpoint li')
+    .filter({ hasText: 'Lifecycle state' })
+    .last();
+  await expect(status).toContainText('string (slug)');
+  await expect(status).toContainText('Enum: active, archived');
+  await expect(status).toContainText('Lifecycle state');
+});
+
+test('schema text is escaped: a script description and a <b> enum add no elements', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  await expect(page.locator('.api-reference')).toContainText(
+    '<script>window.__pwned = true</script>'
+  );
+  await expect(page.locator('.api-reference')).toContainText('<b>bold</b>');
+  expect(await page.locator('.api-reference script').count()).toBe(0);
+  expect(await page.locator('.api-reference b').count()).toBe(0);
+  expect(
+    await page.evaluate(() => 'x' in window && (window as never)['__pwned'])
+  ).toBeFalsy();
+});
+
+test('a recursive schema ends at its second occurrence, by name', async ({
+  page,
+}) => {
+  await page.goto(allRoutes);
+  const tree = page
+    .locator('.api-endpoint')
+    .filter({ hasText: 'Get the tree' });
+  await expect(tree).toContainText('Recursive: see Node above');
+});
+
+test('endpoint pages and the all-routes page request the same scripts as a docs page', async ({
+  page,
+}) => {
+  const scriptsOf = async (path: string) => {
+    const urls: string[] = [];
+    const listener = (request: { url(): string; resourceType(): string }) => {
+      if (request.resourceType() === 'script') urls.push(request.url());
+    };
+    page.on('request', listener);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    page.off('request', listener);
+    return [...new Set(urls)].sort();
+  };
+  const docs = await scriptsOf('/docs/getting-started/editing-content');
+  expect(docs.length).toBeGreaterThan(0);
+  expect(await scriptsOf(endpointPage)).toEqual(docs);
+  expect(await scriptsOf(allRoutes)).toEqual(docs);
+});
+
+test('the API tab is current on an endpoint page and the sidebar shows groups with method badges', async ({
+  page,
+}) => {
+  await page.goto(endpointPage);
+  const tab = page.getByRole('navigation', { name: 'Sections' }).locator('a');
+  await expect(tab).toHaveCount(3);
+  await expect(tab.nth(2)).toHaveText('API');
+  await expect(tab.nth(2)).toHaveAttribute('aria-current', 'page');
+  const sidebar = page.locator('aside');
+  await expect(sidebar).toContainText('Items');
+  const link = sidebar.locator(
+    'a[href="/docs/api-documentation/items/get-items"]'
+  );
+  await expect(link).toContainText('GET');
+  await expect(link).toContainText('List items');
+  await expect(
+    sidebar.locator('a[href="/docs/api-documentation/items/post-items"]')
+  ).toHaveAttribute('aria-current', 'page');
+  // The group with no tag is skipped
+  await expect(sidebar.locator('a[href*="/api-documentation/"]')).toHaveCount(
+    4 + 2
+  );
+});
+
+test('an endpoint page has no serious accessibility violations, light or dark', async ({
+  page,
+}) => {
+  for (const dark of [false, true]) {
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await page.goto(endpointPage);
+    await page.evaluate((isDark) => {
+      document.documentElement.classList.toggle('dark', isDark);
+    }, dark);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter(
+      (v) => v.impact === 'serious' || v.impact === 'critical'
+    );
+    expect(serious.map((v) => `${dark ? 'dark' : 'light'} ${v.id}`)).toEqual(
+      []
+    );
+  }
+});
+
+test('an endpoint page has the endpoint as h1, breadcrumbs, previous/next and a contents list', async ({
+  page,
+}) => {
+  await page.goto(endpointPage);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Create an item'
+  );
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('Items');
+  await expect(page.locator('a[rel="prev"]')).toHaveAttribute(
+    'href',
+    '/docs/api-documentation/items/get-items'
+  );
+  // The hand-written page that replaces the generated GET /items/{itemId}
+  await expect(page.locator('a[rel="next"]')).toHaveAttribute(
+    'href',
+    '/docs/api-documentation/items/get-items-itemid'
+  );
+  await expect(
+    page
+      .getByRole('complementary', { name: 'On this page' })
+      .or(page.getByLabel('On this page'))
+  ).toContainText('Request body');
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Responses' })
+  ).toBeVisible();
+});
+
+test('a docs page at an endpoint URL replaces the generated page', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/items/get-items-itemid');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Get an item (hand-written)'
+  );
+  await expect(page.getByText('Items are looked up by id.')).toBeVisible();
+  await expect(
+    page.locator(
+      'aside a[href="/docs/api-documentation/items/get-items-itemid"]'
+    )
+  ).toHaveCount(1);
+});
+
+test('an endpoint page declares lang, canonical, Markdown alternate and social tags', async ({
+  page,
+  request,
+}) => {
+  await page.goto(endpointPage);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/docs\/api-documentation\/items\/post-items$/
+  );
+  await expect(
+    page.locator('link[rel="alternate"][type="text/markdown"]')
+  ).toHaveAttribute('href', `${endpointPage}.md`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'Create an item'
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveCount(1);
+  await expect(page).toHaveTitle(/^Create an item \| /);
+  const markdown = await (await request.get(`${endpointPage}.md`)).text();
+  expect(markdown.startsWith('# Create an item')).toBe(true);
+  expect(markdown).toContain('### POST /items');
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  expect(sitemap).toContain(endpointPage);
+});
+
+test('search finds an endpoint by a phrase in its summary', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('Create an item');
+  await expect(
+    page.locator(`[data-search-results] a[href*="items/post-items"]`).first()
+  ).toBeVisible();
+});
+
+test('the Markdown form of a page with the embed lists each endpoint in plain Markdown', async ({
+  request,
+}) => {
+  const markdown = await (await request.get(`${allRoutes}.md`)).text();
+  for (const heading of [
+    '### GET /items',
+    '### POST /items',
+    '### GET /items/{itemId}',
+    '### DELETE /items/{itemId}',
+    '### GET /tree',
+    '### GET /health',
+  ]) {
+    expect(markdown).toContain(heading);
+  }
+  expect(markdown).toContain(
+    '- `limit` (query, integer (int32)) – Maximum number of items'
+  );
+  expect(markdown).toContain('- `404` – Item not found');
+  expect(markdown).not.toContain('<details');
+});
+
+test('an embed with nothing chosen renders nothing on the public page', async ({
+  page,
+}) => {
+  await page.goto('/docs/api-documentation/empty');
+  await expect(page.getByText('The end.')).toBeVisible();
+  await expect(page.locator('.api-reference')).toHaveCount(0);
+  await expect(page.getByText('Choose a schema')).toHaveCount(0);
+});
+
+test('the 404 page shows the API tab', async ({ page }) => {
+  await page.goto('/this-page-does-not-exist');
+  await expect(
+    page.getByRole('navigation', { name: 'Sections' }).locator('a').nth(2)
+  ).toHaveText('API');
 });

@@ -13,6 +13,7 @@ import {
   toRedirectPage,
   toRedirectsFile,
 } from './src/lib/redirects.ts';
+import { addNegotiationRoutesToFile } from './src/lib/negotiation.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Test-only: E2E_CONTENT_ROOT points at a folder holding a `content/` tree.
@@ -22,6 +23,8 @@ const redirects = readRedirects(contentRoot);
 const { siteUrl } = JSON.parse(
   readFileSync(resolve(contentRoot, 'content/settings/config.json'), 'utf8')
 );
+
+const onVercel = Boolean(process.env.VERCEL);
 
 const redirectRules = () => ({
   name: 'redirect-rules',
@@ -39,15 +42,31 @@ const redirectRules = () => ({
   },
 });
 
+// Vercel only: adds Accept: text/markdown routes to the adapter's config.json
+// (written to <root>/.vercel/output). Registered after the adapter, so its
+// astro:build:done hook runs once the adapter has written that file.
+const markdownNegotiation = () => ({
+  name: 'markdown-negotiation',
+  hooks: {
+    'astro:build:done': () =>
+      addNegotiationRoutesToFile(resolve(root, '.vercel/output/config.json')),
+  },
+});
+
 export default defineConfig({
   // Blank means "no site": Astro rejects an empty string, and pages then emit
   // bare-path canonical and OG image URLs.
   site: process.env.SITE_URL || siteUrl || undefined,
   output: 'static',
   devToolbar: { enabled: false },
-  adapter: process.env.VERCEL ? vercel() : node({ mode: 'standalone' }),
+  adapter: onVercel ? vercel() : node({ mode: 'standalone' }),
   redirects: toAstroRedirects(redirects),
-  integrations: [tina(), sitemap(), redirectRules()],
+  integrations: [
+    tina(),
+    sitemap(),
+    redirectRules(),
+    ...(onVercel ? [markdownNegotiation()] : []),
+  ],
   vite: {
     plugins: [tailwindcss()],
     ssr: { noExternal: ['@tinacms/astro', '@tinacms/bridge'] },

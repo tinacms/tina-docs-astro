@@ -5,6 +5,7 @@ export const locales = {
     dir: 'content/docs',
     prefix: '/docs',
     nav: 'docs-navigation-bar.json',
+    navDir: 'content/navigation-bar',
   },
   zh: {
     label: '中文',
@@ -12,6 +13,7 @@ export const locales = {
     dir: 'content/docs-zh',
     prefix: '/docs/zh',
     nav: 'docs-navigation-bar-zh.json',
+    navDir: 'content/navigation-bar-zh',
   },
 } as const;
 

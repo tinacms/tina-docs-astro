@@ -6,6 +6,7 @@ import Sidebar from '../components/layout/Sidebar.astro';
 import ThemeSelector from '../components/layout/ThemeSelector.astro';
 import { navWrapper } from '../lib/islands';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
+import type { ApiSchema } from '../lib/api-schema';
 import type { NavData } from '../lib/nav';
 import '../styles/global.css';
 
@@ -15,6 +16,7 @@ interface Props {
   locale?: Locale;
   current: string;
   nav: NavData | null | undefined;
+  schemas?: ApiSchema[];
   siteTitle?: string;
   theme?: string;
   markdownUrl?: string;
@@ -22,6 +24,10 @@ interface Props {
   canonical?: string;
   ogImage?: string | null;
   siteUrl?: string;
+  /** Bare page title for og:title and twitter:title. Defaults to `title`. */
+  socialTitle?: string;
+  /** Twitter handle including the leading `@`. */
+  twitterSite?: string;
 }
 
 const {
@@ -30,6 +36,7 @@ const {
   locale = defaultLocale,
   current,
   nav,
+  schemas = [],
   siteTitle = '',
   theme = 'default',
   markdownUrl,
@@ -37,9 +44,14 @@ const {
   canonical,
   ogImage,
   siteUrl = '',
+  socialTitle = title,
+  twitterSite,
 } = Astro.props;
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
+// og:url and og:type describe a page, so they need an absolute canonical URL.
+const pageUrl =
+  canonical && /^https?:\/\//.test(canonical) ? canonical : undefined;
 ---
 <!doctype html>
 <html lang={locale} class={`theme-${theme}`}>
@@ -50,8 +62,16 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    <meta property="og:title" content={socialTitle} />
+    {description && <meta property="og:description" content={description} />}
+    {pageUrl && <meta property="og:url" content={pageUrl} />}
+    {canonical && <meta property="og:type" content="article" />}
+    {siteTitle && <meta property="og:site_name" content={siteTitle} />}
     {ogUrl && <meta property="og:image" content={ogUrl} />}
-    {ogUrl && <meta name="twitter:card" content="summary_large_image" />}
+    <meta name="twitter:card" content={ogUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={socialTitle} />
+    {description && <meta name="twitter:description" content={description} />}
+    {twitterSite && <meta name="twitter:site" content={twitterSite} />}
     {canonical && <link rel="canonical" href={canonical} />}
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
     {localeKeys.filter((key) => alternates[key]).map((key) => (
@@ -75,11 +95,11 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
     <div class="flex min-h-screen flex-col bg-background-color">
       <div class="flex flex-1 flex-col items-center">
         <div class="relative flex w-full flex-col pb-2">
-          <Header locale={locale} alternates={alternates} nav={nav} current={current} siteTitle={siteTitle} />
+          <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
           <div class="mx-auto flex w-full max-w-[2560px] flex-col gap-4 md:flex-row md:p-4">
             <aside class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
               <TinaIsland name="nav" wrapper={navWrapper} params={{ locale, current }}>
-                <Sidebar nav={nav} locale={locale} current={current} />
+                <Sidebar nav={nav} schemas={schemas} locale={locale} current={current} />
               </TinaIsland>
             </aside>
             <main id="content" class="min-w-0 flex-1" data-pagefind-body>
@@ -92,6 +112,7 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
     <ThemeSelector selected={theme} />
     <script>
       import '../scripts/behaviors';
+      import '../scripts/mermaid';
     </script>
   </body>
 </html>

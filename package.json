@@ -9,7 +9,7 @@
     "dev:astro": "astro dev",
     "build": "tinacms build && astro build && node scripts/pagefind.mjs",
     "build:local": "tinacms build --local --skip-cloud-checks -c \"astro build && node scripts/pagefind.mjs\"",
-    "build:e2e": "E2E_CONTENT_ROOT=e2e/fixtures/site pnpm build:local",
+    "build:e2e": "GITHUB_TOKEN= E2E_CONTENT_ROOT=e2e/fixtures/site pnpm build:local",
     "preview": "node dist/server/entry.mjs",
     "codegen": "tinacms build --local --skip-cloud-checks --skip-indexing",
     "check": "pnpm codegen && astro check",
@@ -31,6 +31,7 @@
     "@tinacms/mdx": "2.4.1",
     "astro": "^7.2.8",
     "graphql": "^15.10.1",
+    "mermaid": "^11.17.2",
     "pagefind": "^1.4.0",
     "tailwindcss": "^4.0.0"
   },
@@ -38,11 +39,14 @@
     "@astrojs/check": "^0.9.9",
     "@axe-core/playwright": "^4.10.0",
     "@biomejs/biome": "2.5.14",
+    "@monaco-editor/loader": "1.7.0",
     "@playwright/test": "1.61.1",
     "@tinacms/app": "2.6.0",
     "@tinacms/cli": "4.0.4",
     "@types/node": "^25.1.0",
     "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.7",
+    "monaco-editor": "0.55.1",
     "playwright-core": "1.61.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -52,6 +56,6 @@
   },
   "packageManager": "pnpm@11.7.0",
   "engines": {
-    "node": ">=22"
+    "node": "^22.23.4 || ^24.0.0"
   }
 }

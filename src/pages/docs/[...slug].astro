@@ -1,16 +1,25 @@
 ---
+import ApiEndpointPage from '../../components/ApiEndpointPage.astro';
 import DocPage from '../../components/DocPage.astro';
-import { docPathsByLocale } from '../../lib/site';
-import { isSafeRelativePath, slugOf } from '../../lib/routes';
+import { apiPages, docPathsByLocale } from '../../lib/site';
+import { isSafeRelativePath, slugOf, slugOfUrl } from '../../lib/routes';
 
 export async function getStaticPaths() {
   const paths = (await docPathsByLocale()).en;
-  return paths.filter(isSafeRelativePath).map((relativePath) => ({
+  const docs = paths.filter(isSafeRelativePath).map((relativePath) => ({
     params: { slug: slugOf(relativePath) || undefined },
-    props: { relativePath },
+    props: { relativePath, page: undefined },
   }));
+  // Endpoint pages are generated from the navigation; a docs page at the same URL wins.
+  const endpoints = (await apiPages())
+    .filter((page) => page.locale === 'en')
+    .map((page) => ({
+      params: { slug: slugOfUrl(page.locale, page.url) },
+      props: { relativePath: undefined, page },
+    }));
+  return [...docs, ...endpoints];
 }
 
-const { relativePath } = Astro.props;
+const { relativePath, page } = Astro.props;
 ---
-<DocPage locale="en" relativePath={relativePath} />
+{page ? <ApiEndpointPage page={page} /> : <DocPage locale="en" relativePath={relativePath!} />}

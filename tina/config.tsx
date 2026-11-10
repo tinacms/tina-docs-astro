@@ -1,8 +1,15 @@
 import { defineConfig } from 'tinacms';
 
+import { apiSchema } from './collections/api-schema';
 import { createDocsCollection } from './collections/docs';
+import { ApiGroupField, ApiReferenceField } from './fields/api-fields';
+import { createEmbedTemplates } from './templates/embeds';
 import { createNavigationCollection } from './collections/navigation-bar';
 import { settings } from './collections/settings';
+
+// The admin-only pickers are React and import tinacms, so they are wired in here
+// and not inside the collection files (which plain Node tests load).
+const embedTemplates = createEmbedTemplates(ApiReferenceField);
 
 const branch =
   process.env.GITHUB_BRANCH ||
@@ -20,28 +27,43 @@ export default defineConfig({
   clientId: process.env.TINA_CLIENT_ID || null,
   token: process.env.TINA_TOKEN || null,
   build: { outputFolder: 'admin', publicFolder: 'public' },
-  media: { tina: { mediaRoot: 'uploads', publicFolder: 'public' } },
+  media: {
+    tina: { mediaRoot: 'uploads', publicFolder: 'public' },
+    // Same list as tina-docs. Tina 3.15 already accepts video and JSON by default;
+    // setting this replaces that default, so PDF, text, Office and 3D uploads are refused.
+    accept: ['image/*', 'video/*', 'application/json', '.json'],
+  },
   schema: {
     collections: [
-      createDocsCollection('docs', 'Docs', 'content/docs', '/docs'),
+      createDocsCollection(
+        'docs',
+        'Docs',
+        'content/docs',
+        '/docs',
+        embedTemplates
+      ),
       createDocsCollection(
         'docsZh',
         'Docs (中文)',
         'content/docs-zh',
-        '/docs/zh'
+        '/docs/zh',
+        embedTemplates
       ),
       createNavigationCollection(
         'navigationBar',
         'Navigation Bar',
         'content/navigation-bar',
-        'docs'
+        'docs',
+        ApiGroupField
       ),
       createNavigationCollection(
         'navigationBarZh',
         'Navigation Bar (中文)',
         'content/navigation-bar-zh',
-        'docsZh'
+        'docsZh',
+        ApiGroupField
       ),
+      apiSchema,
       settings,
     ],
   },

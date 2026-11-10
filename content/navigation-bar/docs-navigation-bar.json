@@ -170,6 +170,38 @@
           ]
         }
       ]
+    },
+    {
+      "_template": "apiTab",
+      "title": "API",
+      "supermenuGroup": [
+        {
+          "title": "Introduction",
+          "items": [
+            {
+              "slug": "content/docs/api-documentation/overview.mdx",
+              "_template": "item"
+            },
+            {
+              "slug": "content/docs/api-documentation/all-routes.mdx",
+              "_template": "item"
+            }
+          ],
+          "_template": "documentSubMenu"
+        },
+        {
+          "apiGroup": "{\"schema\":\"Swagger-Petstore.json\",\"tag\":\"pet\",\"endpoints\":[{\"id\":\"POST:/pet/{petId}/uploadImage\"},{\"id\":\"POST:/pet\"},{\"id\":\"PUT:/pet\"},{\"id\":\"GET:/pet/findByStatus\"},{\"id\":\"GET:/pet/findByTags\"},{\"id\":\"GET:/pet/{petId}\"},{\"id\":\"POST:/pet/{petId}\"},{\"id\":\"DELETE:/pet/{petId}\"}]}",
+          "_template": "groupOfApiReferences"
+        },
+        {
+          "apiGroup": "{\"schema\":\"Swagger-Petstore.json\",\"tag\":\"store\",\"endpoints\":[{\"id\":\"GET:/store/inventory\"},{\"id\":\"POST:/store/order\"},{\"id\":\"GET:/store/order/{orderId}\"},{\"id\":\"DELETE:/store/order/{orderId}\"}]}",
+          "_template": "groupOfApiReferences"
+        },
+        {
+          "apiGroup": "{\"schema\":\"Swagger-Petstore.json\",\"tag\":\"user\",\"endpoints\":[{\"id\":\"POST:/user/createWithList\"},{\"id\":\"GET:/user/{username}\"},{\"id\":\"PUT:/user/{username}\"},{\"id\":\"DELETE:/user/{username}\"},{\"id\":\"GET:/user/login\"},{\"id\":\"GET:/user/logout\"},{\"id\":\"POST:/user/createWithArray\"},{\"id\":\"POST:/user\"}]}",
+          "_template": "groupOfApiReferences"
+        }
+      ]
     }
   ],
   "ctaButtons": {

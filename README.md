@@ -6,7 +6,7 @@ A documentation template on Astro with TinaCMS visual editing. The public site i
 
 ## Which template?
 
-Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js, the API reference embed, the theme gallery or the full custom admin fields.
+Pick this one if you want Astro and near-zero client JavaScript. Pick [`tinacms/tina-docs`](https://github.com/tinacms/tina-docs) if you want Next.js or the site-config colour fields.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ pnpm build:local  # tinacms build --local, astro build, Pagefind index
 pnpm preview      # serves dist with the Node adapter
 ```
 
-Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-lock.yaml`, `tsconfig.json` and `biome.json`, and pins published Tina packages. With TinaCloud, set `TINA_CLIENT_ID` and `TINA_TOKEN`, and use `pnpm build`.
+Needs Node 22.23.4 or newer on 22, or Node 24. Astro sets the minimum and the Tina CLI supports only those two majors. The template is self-contained: it has its own `pnpm-lock.yaml`, `tsconfig.json` and `biome.json`, and pins published Tina packages. With TinaCloud, set `TINA_CLIENT_ID` and `TINA_TOKEN`, and use `pnpm build`.
 
 ## How it works
 
@@ -28,7 +28,8 @@ Needs Node 22 or newer. The template is self-contained: it has its own `pnpm-loc
 
 ### What the browser receives
 
-- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used).
+- No React in any client JavaScript. `react` and `react-dom` are installed only because `tinacms` lists them as peers for the admin; no React library is a dependency of the site (`react-icons`, `@heroicons/react`, `prism-react-renderer` and `react-markdown` are not used). The admin-only devDependencies `@monaco-editor/loader` and `monaco-editor` (types only) are not part of the site; the public build ships no Monaco.
+- Pages with a Mermaid diagram load the Mermaid library in the browser (about 1.7 MB before compression). Other pages don't request it.
 - Pages with a `<TinaIsland>` carry a one-line inline script that imports `/admin/bridge.js` only when the page is inside the admin iframe. Outside the iframe it does nothing: no bridge request, no `data-tina-form` payload. So the HTML is not byte-identical to a Tina-free Astro page.
 
 ## Editing and rebuilds
@@ -45,7 +46,7 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 
 ## Deploying
 
-- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and keep the Node version at 22 or newer.
+- **Vercel**: import the repo. `vercel.json` sets the build command to `pnpm build`. When `VERCEL` is set, the build uses `@astrojs/vercel` and writes `.vercel/output`: static pages, the Pagefind index, `.md` files and redirects are served as static files, and `/tina-island/[name]` runs as a function. Docs URLs also answer `Accept: text/markdown` with Markdown (see Markdown URLs). Set `TINA_CLIENT_ID` and `TINA_TOKEN` in the project's environment variables, and use Node 22 or 24.
 - **Node host**: without `VERCEL`, the build uses `@astrojs/node` and writes `dist/client` and `dist/server`. Run `node dist/server/entry.mjs`.
 - **Other static hosts**: serve `dist/client`.
 - **Site URL**: set `SITE_URL` to the public origin, with `https://` and no path (`https://docs.example.com`). It overrides the settings `siteUrl` for the sitemap, canonical links and OG image URLs; without it the settings `siteUrl` (shipped as `http://localhost:4321`) is used. A value Astro rejects, such as one with no scheme, fails the build. `SITE_URL` applies to every build it is set on: Vercel previews will advertise the production canonical, and a shell export affects local dev. A per-page canonical URL set in the SEO fields always wins.
@@ -57,11 +58,47 @@ CI covers `tinacms dev` only. Editing against TinaCloud on a built site was not 
 - **Aliases**: set `alias` on a page and `/docs/r/<alias>` (`/docs/zh/r/<alias>` for `zh`) reaches it. An unknown alias returns 404.
 - **Redirects**: aliases and the `redirects` list in the settings document are read when the config loads. The build writes `dist/client/_redirects` in `_redirects` format for hosts that support real 301/302 rules, and a meta-refresh page at every source path for hosts that do not. `pnpm preview` (the Node adapter) serves those pages, so it answers HTTP 200 with a meta-refresh; `astro dev` answers with a real redirect. Duplicate sources and sources or destinations that are not plain local paths fail the build.
 
+## Diagrams
+
+A code block with the language `mermaid` renders as a diagram in the browser, using the site's light or dark mode. A placeholder shows while Mermaid loads. If Mermaid can't load or parse it, or JavaScript is off, the source shows as code.
+
 ## Markdown URLs
 
-Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`.
+Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
 
-`Accept: text/markdown` content negotiation, as in `tina-docs`' `src/middleware.ts`, is not supported because pages are prerendered. On a host with rewrite rules you can map requests with that header to the `.md` URL (for example a Vercel `rewrites` entry with a `has` header condition). That recipe is untested here.
+On Vercel, a docs URL requested with `Accept: text/markdown` returns the page's Markdown, the same body as its `.md` URL; every other client gets HTML, and `/docs` responses carry `Vary: Accept`. The build adds header-conditional routes to `.vercel/output/config.json` (`src/lib/negotiation.ts`), and fails if the adapter's output shape changes. Limits: the match is on the header text, so q-values that reorder `text/markdown` and `text/html` are not honoured (`tina-docs` honours them); media types must be lowercase; and `/docs/r/<alias>/` with a trailing slash plus that header returns 404, because the adapter's redirect sources have no trailing slash.
+
+The Node adapter and other static hosts serve HTML only for those requests and keep the `.md` URLs.
+
+## API reference
+
+Moving from `tina-docs`? Copy `content/apiSchema/*.json` and your navigation file as they are.
+
+- **Schemas**: add a Swagger 2.0 or OpenAPI 3.x JSON document in **API Schema** (`content/apiSchema`). The admin refuses to save text the build would reject.
+- **Embed**: `<apiReference schemaFile="Swagger-Petstore.json" />` shows every endpoint; `schemaFile="Swagger-Petstore.json|POST:/pet"` shows one (the method is case-insensitive). Parameters, request bodies and responses are plain HTML; nested schemas and responses are native `<details>`, so no JavaScript runs. An embed with nothing chosen renders nothing on the site and shows a "Choose a schema" hint in the admin.
+- **Navigation**: add an `API Tab` with a **Group of API References** (a schema, a tag and the endpoints to list) and an optional `documentSubMenu` of docs pages. The sidebar shows each endpoint with a method badge.
+- **Endpoint pages**: each endpoint listed in a group gets a page at `/docs/api-documentation/<tag>/<method>-<path>` (for example `/docs/api-documentation/pet/post-pet-petid-uploadimage`), made at build time, with a `.md` version, search and a sitemap entry. These URLs match `tina-docs`. `/api/process-api-docs` and the other `/api/*` routes are not ported: the build replaces the first, and build-time reads plus the admin's own Tina client replace the rest. Add or remove an endpoint and the next build creates or removes its page.
+- **Write your own endpoint page**: a docs page at an endpoint's URL replaces the generated one. Pages migrated from `tina-docs` with `auto_generated: true` do this too, so delete them unless you edited them.
+- **Broken references fail the build**: a schema, endpoint or tag that no longer exists makes `astro build` fail with a message naming the schema file, the page or navigation document that uses it, and the problem. Deleting an API Schema document that pages still use has the same effect; the admin does not warn about it. Under `astro dev`, a full-page load of an affected page shows Astro's error page, while the live preview in `/admin` shows an inline error box and renders the rest of the page.
+- **Schema size**: there is no limit or paging. A very large schema makes a long "All routes" page; closed `<details>` keep it readable, but pick one endpoint per embed when you can.
+
+## Last updated from GitHub
+
+Each docs page can show "Last updated by Jane Doe 3 days ago. See history", taken from the latest commit that touched the page's file. It replaces the "Last Edited" line on that page. The lookup runs at build time (at most two GitHub API calls per page) and ships no client JavaScript.
+
+Set these to turn it on:
+
+- `GITHUB_TOKEN` (required): a fine-grained token with read-only "Contents" access to the repo, or a classic token with `public_repo` (public repo) or `repo`.
+- `GITHUB_OWNER` and `GITHUB_REPO`: the repo. On Vercel they fall back to `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG`. `VERCEL_GIT_COMMIT_SHA`, when set, makes previews show the built commit's history instead of the default branch's.
+
+Set them in your host's settings, or in the shell or `.env` for `astro build`. `astro dev` does not copy `.env` into the process, so export them in the shell there. The Astro project must sit at the repo root.
+
+Notes:
+
+- The relative time ("3 days ago") is as of the last build. The link's tooltip shows the exact dates.
+- With any variable unset, nothing renders and the "Last Edited" line behaves as before.
+- If GitHub fails (bad token, wrong repo, rate limit, outage), the build still passes: one warning prints, no further calls are made, and pages keep the "Last Edited" line.
+- On a private repo, the history link only works for readers with access.
 
 ## Look and feel
 
@@ -69,7 +106,7 @@ The look is ported from `tina-docs` at the baseline commit: the header, sidebar 
 
 Intentional differences from `tina-docs`:
 
-- The header tabs come from the navigation document. The sample has `Docs` and `Template`; tina-docs has `Docs` and `API`, and the API tab needs the API-schema collection, which is not ported. Tabs are links to the first page of each tab, so focusing a tab does not select it the way tina-docs' Radix tabs do.
+- The header tabs come from the navigation document. The sample has `Docs`, `Template` and `API`. Tabs are links to the first page of each tab, so focusing a tab does not select it the way tina-docs' Radix tabs do.
 - A language link sits next to the call-to-action buttons (and in the three-dot menu on small screens) when a translation exists.
 - On small screens the theme toggle sits at the bottom of the menu drawer; tina-docs shows none there.
 - The search dialog is a native `<dialog>`; it has no arrow-key result navigation.
@@ -80,11 +117,12 @@ Intentional differences from `tina-docs`:
 - There is no footer: `tina-docs` has none.
 - Fonts (Inter, Roboto Flex) are self-hosted from `@fontsource` packages rather than `next/font`.
 - The reference's dev-only indicator badges are not reproduced.
+- The API reference is static HTML, made at build time. There is no "schema / example" toggle (no synthesised examples), descriptions are plain text, and endpoint pages come from the next build, not from a save hook (see [API reference](#api-reference)).
 
 ## Not supported
 
 - Hosting under a sub-path (`base`).
-- The API-schema collection, the API reference embed and the `/api/*` routes.
+- YAML schemas, external `$ref`s, Swagger 1.x, security schemes, "try it" requests and Markdown inside OpenAPI descriptions.
 
 ## Porting from `tina-docs`
 
@@ -92,19 +130,22 @@ Baseline: `tinacms/tina-docs` at `671577fd1e72c4effb75ff83b1e9f7f2254b724c`.
 
 | Item | Status | Reason |
 | --- | --- | --- |
-| `docs` collection | Kept | Same fields, `body` templates as below |
-| `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` only | `apiTab` and the API group template depend on the API-schema collection |
-| `settings` collection | Kept, trimmed | Theme gallery, roadmap and licence URLs dropped; redirects kept |
+| `docs` collection | Kept | Same fields except `auto_generated`, `body` templates as below |
+| `auto_generated` field on `docs` | Not ported | Endpoint pages are made at build time, so nothing marks them; a migrated page that still has the field indexes fine |
+| `navigation-bar` collection | Kept as `navigationBar` and `navigationBarZh`, one per locale; `docsTab` and `apiTab` | Same `apiTab`, `documentSubMenu` and `groupOfApiReferences` template names, so a `tina-docs` navigation file loads unchanged |
+| `settings` collection | Kept, trimmed | Theme gallery kept (see the fields below); `roadmapUrl`, `licenseUrl` and `autoApiTitles` dropped: nothing in this starter reads them (`autoApiTitles` only serves API-reference pages); redirects kept |
 | `site-config` collection | Deferred | Colour gradient settings need a theme system; one light and dark theme ships |
-| `seo-information` field | Kept | Plain string fields; character-count input dropped |
-| `image-metadata` fields | Kept | Plain fields; the dimension-capturing field component is dropped |
-| `API-schema` collection | Deferred | Needs Next API routes |
+| `seo-information` field | Kept | Title and description have the `n/70` and `n/150` character counter (`text-input-with-count`) |
+| `image-metadata` fields | Kept | The shared `src`, `width`, `height`, `alt` group; the `image-with-metadata` field records width and height when you pick an image (SVGs are stored without dimensions) |
+| `API-schema` collection | Kept as `apiSchema` | Same file shape, so `content/apiSchema/*.json` copies across; a textarea replaces the file-upload field |
 | Embeds: accordion, accordionBlock, Callout, cardGrid, codeTabs, fileStructure, imageEmbed, recipe, scrollShowcase, typeDefinition, youtube | Kept | Astro components |
-| Embed: apiReference | Deferred | Needs the API-schema collection |
-| Field: `monaco-code-editor` | Dropped | Code fields use a textarea; Monaco is a React-only dependency |
-| Fields: `file-structure`, `file-upload`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Dropped | Replaced by default Tina inputs; they need React icon or UI libraries |
-| Field: `api-reference-selector` | Deferred | Imports Next app code |
-| Routes: `process-api-docs`, `export-md`, `exports` | Not ported | Next API routes |
+| Embed: apiReference | Kept | An Astro component that renders static HTML; same `schemaFile` value format |
+| Field: `monaco-code-editor` | Ported | Code Tabs and Recipe code, loaded from the CDN only when a code field is on screen; a plain textarea on touch devices or if the CDN fails. Light theme, JavaScript highlighting for every language (as in tina-docs) |
+| Fields: `file-structure`, `image-with-metadata`, `text-input-with-count`, `redirect-item`, `theme-selector` | Ported | In `tina/admin-fields/`, admin only; icons are inline SVG |
+| Field: `file-upload` (OpenAPI JSON) | Ported, not wired | Component and parser are in `tina/admin-fields/`; the API Schema collection uses a plain textarea instead, with the build's own `parse()` as its validation |
+| Field: `api-reference-selector` | Kept as two admin-only pickers (`tina/fields/api-fields.tsx`) | Plain React and native controls; they read schemas with the admin's Tina client |
+| Routes: `process-api-docs`, `api-schema`, `list-api-schemas`, `get-tag-api-schema` | Replaced | Build-time pages and the admin's Tina client do their jobs; nothing writes files on save |
+| Routes: `export-md`, `exports` | Not ported | Next API routes |
 | `alias`, `previous`, `next` fields, locale collections | Additions | Exist in `tinacms/docs`, not `tina-docs` |
 | `cmsUsageWarning` | Addition, not included | From `tinacms/docs`; a banner tied to that site's hosting, not part of a template |
 | `property table` embed | Addition, not included | From `tinacms/docs`; `typeDefinition` covers property tables |

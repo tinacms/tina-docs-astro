@@ -1,0 +1,38 @@
+---
+title: Diagrams
+---
+
+Mermaid code blocks render as diagrams.
+
+## Flowchart
+
+```mermaid
+flowchart TD
+    start(First step) --> finish(Second step)
+```
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+    Client->>API: GET /data
+    API-->>Client: Response
+```
+
+## Repeated
+
+The same source twice, to check that identical diagrams keep their own ids.
+
+```mermaid
+flowchart TD
+    again(Same) --> again2(Same)
+```
+
+```mermaid
+flowchart TD
+    again(Same) --> again2(Same)
+```
+
+## After the diagrams
+
+Text below the diagrams.

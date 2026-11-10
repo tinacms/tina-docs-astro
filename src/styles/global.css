@@ -666,6 +666,14 @@ body {
   margin-bottom: 0.5rem;
   margin-left: 2rem;
 }
+/* API reference lists are rows, not prose lists. */
+.doc-body .api-endpoint ul {
+  list-style: none;
+  margin: 0;
+}
+.doc-body .api-endpoint li {
+  margin: 0;
+}
 .doc-body :not(pre) > code {
   border: 1px solid var(--neutral-border);
   border-radius: 0.25rem;
@@ -831,4 +839,27 @@ details[open] > summary .nav-chevron {
 }
 .embed-code pre.astro-code {
   padding: 1.25rem 0.5rem;
+}
+
+/* Without JavaScript, a Mermaid block stays as code. With it, the block shows a
+   placeholder until the diagram renders, and code only if rendering fails. */
+@media (scripting: enabled) {
+  [data-mermaid]:not([data-mermaid-state="failed"]) [data-mermaid-source] {
+    display: none;
+  }
+  [data-mermaid]:not([data-mermaid-state="rendered"], [data-mermaid-state="failed"]) [data-mermaid-output] {
+    min-height: 16rem;
+    border-radius: 0.5rem;
+    background: var(--neutral-background-secondary);
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-mermaid]:not([data-mermaid-state="rendered"], [data-mermaid-state="failed"]) [data-mermaid-output] {
+    animation: mermaid-loading 1.5s ease-in-out infinite;
+  }
+}
+@keyframes mermaid-loading {
+  50% {
+    opacity: 0.5;
+  }
 }

@@ -6,15 +6,22 @@ import { docOf } from '../lib/data';
 import { components } from './embeds';
 import CopyMenu from './layout/CopyMenu.astro';
 import { prepareBody } from '../lib/rich-text';
+import { withApiContext } from '../lib/api-embeds';
+import type { ApiSchema } from '../lib/api-schema';
 
 interface Props {
   doc: DocsQuery | DocsZhQuery;
   markdownUrl?: string;
+  /** Parsed API schemas for `apiReference` embeds. Pages pass the cached ones; the island passes fresh ones. */
+  schemas?: ApiSchema[];
+  /** True in the admin's live preview, where an empty embed shows a hint. */
+  preview?: boolean;
 }
 
 const data = docOf(Astro.props.doc);
-const { markdownUrl } = Astro.props;
-const { body } = prepareBody(data?.body, components);
+const { markdownUrl, schemas = [], preview = false } = Astro.props;
+const prepared = prepareBody(data?.body, components);
+const body = withApiContext(prepared.body, schemas, preview);
 ---
 {data && (
   <>

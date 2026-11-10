@@ -1,4 +1,7 @@
 import type { Collection } from 'tinacms';
+import { ThemeSelectorField } from '../admin-fields';
+import { redirectLabel } from '../admin-fields/redirect-label';
+import { themeValues } from '../admin-fields/themes';
 
 const mustStartWithSlash = (value: string | undefined) =>
   value?.startsWith('/') ? undefined : 'Path must start with /';
@@ -21,10 +24,9 @@ export const settings: Collection = {
       list: true,
       ui: {
         itemProps: (item) => ({
-          label:
-            item.source && item.destination
-              ? `${item.source} → ${item.destination}`
-              : 'Add Redirect',
+          // Tina types the label as `string | boolean`, but it renders a
+          // React element (tina-docs relies on this).
+          label: redirectLabel(item) as string,
         }),
       },
       fields: [
@@ -47,7 +49,8 @@ export const settings: Collection = {
       name: 'selectedTheme',
       label: 'Theme',
       type: 'string',
-      options: ['default', 'tina', 'blossom', 'lake', 'pine', 'indigo'],
+      options: [...themeValues],
+      ui: { component: ThemeSelectorField },
     },
     { name: 'title', label: 'Title', type: 'string' },
     { name: 'description', label: 'Description', type: 'string' },
