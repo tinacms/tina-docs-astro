@@ -31,7 +31,8 @@ const tree = navTree(nav, locale, url, schemas);
 const trail = trailOf(tree, url) ?? [heading];
 const pages = navPages(tree);
 const index = pages.findIndex((entry) => entry.url === url);
-const site = settings.data.settings.siteUrl?.replace(/\/$/, '') ?? '';
+// Resolved in astro.config.mjs: SITE_URL, else the settings siteUrl.
+const site = Astro.site?.href.replace(/\/$/, '') ?? '';
 const handle = settings.data.settings.social?.twitterHandle?.trim();
 const twitterSite =
   handle && !handle.includes('/') ? `@${handle.replace(/^@/, '')}` : undefined;
