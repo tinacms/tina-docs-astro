@@ -114,6 +114,7 @@ const lastEdited = doc.last_edited
   ogImage={doc.seo?.ogImage ?? settings.data.settings.defaultOGImage}
   siteUrl={site}
   theme={settings.data.settings.selectedTheme ?? 'default'}
+  colorScheme={settings.data.settings.colorScheme}
   markdownUrl={markdownUrl}
   alternates={alternates}
   canonical={doc.seo?.canonicalUrl || `${site}${current}`}

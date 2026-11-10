@@ -21,6 +21,7 @@ import {
 } from '../src/lib/negotiation';
 import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
+import { siteColorsCss } from '../src/lib/site-colors';
 import {
   createLastUpdated,
   historyTitle,
@@ -647,4 +648,73 @@ test('a lazy field shows its label and a loading line until the module loads', (
   );
   expect(html).toContain('Code');
   expect(html).toContain('Loading…');
+});
+
+test.describe('site colours', () => {
+  const css = (scheme: Parameters<typeof siteColorsCss>[0]) => {
+    const warnings: string[] = [];
+    return { css: siteColorsCss(scheme, (m) => warnings.push(m)), warnings };
+  };
+
+  test('nothing valid set returns no CSS', () => {
+    for (const scheme of [
+      undefined,
+      null,
+      {},
+      { siteColors: { primaryStart: null, primaryEnd: '' } },
+      { customColorToggle: { disableColor: true, colorValue: '#112233' } },
+    ]) {
+      expect(css(scheme).css).toBeUndefined();
+    }
+  });
+
+  test('values that are not hex colours never reach the CSS and are reported', () => {
+    const bad = [
+      'red',
+      'rgb(0,0,0)',
+      '#12',
+      '#abcd',
+      ' #fff',
+      '#000;}body{display:none}',
+      '</style><script>alert(1)</script>',
+    ];
+    for (const value of bad) {
+      const { css: out, warnings } = css({
+        siteColors: { primaryStart: value, secondaryStart: '#112233' },
+      });
+      expect(out).toContain('#112233');
+      expect(out).not.toContain(value.trim());
+      expect(warnings.join()).toContain('colorScheme.siteColors.primaryStart');
+    }
+  });
+
+  test('the same bad value warns once across calls that share a warn', () => {
+    const warnings: string[] = [];
+    const warn = (message: string) => warnings.push(message);
+    const scheme = { siteColors: { primaryStart: 'red' } };
+    siteColorsCss(scheme, warn);
+    siteColorsCss(scheme, warn);
+    expect(warnings).toHaveLength(1);
+  });
+
+  test('a gradient end with no valid start is ignored with a warning', () => {
+    const { warnings } = css({
+      siteColors: { primaryStart: 'red', primaryEnd: '#112233' },
+    });
+    expect(warnings.join()).toContain('no valid primaryStart');
+  });
+
+  test('a gradient end without a start is ignored with a warning', () => {
+    const { css: out, warnings } = css({
+      siteColors: { primaryEnd: '#112233' },
+    });
+    expect(out).toBeUndefined();
+    expect(warnings.join()).toContain('colorScheme.siteColors.primaryEnd');
+  });
+
+  test('a start-only colour is a solid gradient', () => {
+    const { css: out } = css({ siteColors: { primaryStart: '#7C3AED' } });
+    expect(out).toContain('--brand-primary-gradient-start:#7C3AED');
+    expect(out).toContain('--brand-primary-gradient-end:#7C3AED');
+  });
 });
