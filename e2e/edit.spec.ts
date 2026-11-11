@@ -358,9 +358,16 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text,
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+        });
         const boxes = page.getByRole('checkbox');
         await boxes.nth(2).uncheck();
         await boxes.nth(3).uncheck();
@@ -388,11 +395,20 @@ test.describe('API group picker', () => {
           /\\"endpoints\\":\[\{\\"id\\":\\"GET:\/items\\"\}[^\]]*\]/,
           '\\"endpoints\\":[]'
         ),
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
         // [] publishes all four, so all four show as ticked
-        await expect(page.getByRole('checkbox')).toHaveCount(4);
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+          for (const box of await page.getByRole('checkbox').all()) {
+            await expect(box).toBeChecked({ timeout: 4000 });
+          }
+        });
         for (const box of await page.getByRole('checkbox').all()) {
           await expect(box).toBeChecked();
         }
@@ -417,9 +433,16 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text,
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+        });
         const boxes = page.getByRole('checkbox');
         await boxes.nth(1).uncheck();
         await boxes.nth(2).uncheck();
@@ -696,14 +719,15 @@ test.describe('apiReference embed', () => {
     await withEdited(
       'docs/api-documentation/overview.mdx',
       (text) => text.replace('get:/items', 'get:/gone'),
-      async () => {
+      async (nudgeEdit) => {
         // Tina reindexes a changed file a moment later
-        await expect(async () => {
+        await untilShown(nudgeEdit, async () => {
           const response = await request.post(
             '/tina-island/doc?locale=en&path=api-documentation/overview.mdx',
             {
               headers: { 'content-type': 'application/x-tina-preview+json' },
               data: '{}',
+              timeout: 5000,
             }
           );
           expect(response.status()).toBe(200);
@@ -713,7 +737,7 @@ test.describe('apiReference embed', () => {
             'fixture-api.json: endpoint &quot;GET:/gone&quot; not found'
           );
           expect(html).toContain('API overview');
-        }).toPass();
+        });
       }
     );
   });
@@ -724,13 +748,14 @@ test.describe('apiReference embed', () => {
     await withEdited(
       'apiSchema/fixture-api.json',
       (text) => text.replaceAll('List items', 'List items FRESH'),
-      async () => {
+      async (nudgeEdit) => {
         const post = (url: string) =>
           request.post(url, {
             headers: { 'content-type': 'application/x-tina-preview+json' },
             data: '{}',
+            timeout: 5000,
           });
-        await expect(async () => {
+        await untilShown(nudgeEdit, async () => {
           const doc = await (
             await post(
               '/tina-island/doc?locale=en&path=api-documentation/overview.mdx'
@@ -744,10 +769,12 @@ test.describe('apiReference embed', () => {
           ).text();
           expect(nav).toContain('List items FRESH');
           const full = await (
-            await request.get('/docs/api-documentation/all-routes')
+            await request.get('/docs/api-documentation/all-routes', {
+              timeout: 5000,
+            })
           ).text();
           expect(full).toContain('List items FRESH');
-        }).toPass();
+        });
       }
     );
   });
@@ -919,13 +946,14 @@ test.describe('API picker states', () => {
       await withEdited(
         'docs/api-documentation/overview.mdx',
         (text) => text.replace('fixture-api.json', 'broken.json'),
-        async () => {
+        async (nudgeEdit) => {
           const post = (url: string) =>
             request.post(url, {
               headers: { 'content-type': 'application/x-tina-preview+json' },
               data: '{}',
+              timeout: 5000,
             });
-          await expect(async () => {
+          await untilShown(nudgeEdit, async () => {
             const doc = await post(
               '/tina-island/doc?locale=en&path=api-documentation/overview.mdx'
             );
@@ -934,7 +962,7 @@ test.describe('API picker states', () => {
             expect(html).toContain('role="alert"');
             expect(html).toContain('broken.json: not valid JSON');
             expect(html).toContain('API overview');
-          }).toPass();
+          });
           // The sidebar island renders too, with the other groups
           const nav = await post(
             '/tina-island/nav?locale=en&current=/docs/api-documentation/overview'
