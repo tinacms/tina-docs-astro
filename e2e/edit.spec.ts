@@ -245,7 +245,11 @@ const nudge = (file: string) => writeFileSync(file, readFileSync(file));
  * reader can catch it half-written. Every action in `step` needs its own short
  * timeout, so a missing element ends the try instead of the test.
  */
-const untilShown = (nudgeFile: () => void, step: () => Promise<void>) => {
+const untilShown = (
+  nudgeFile: () => void,
+  step: () => Promise<void>,
+  timeout?: number
+) => {
   let missed = false;
   return expect(async () => {
     if (missed) nudgeFile();
@@ -255,7 +259,7 @@ const untilShown = (nudgeFile: () => void, step: () => Promise<void>) => {
       missed = true;
       throw error;
     }
-  }).toPass();
+  }).toPass({ timeout });
 };
 
 /**
@@ -292,9 +296,11 @@ const apiTab = async (page: Page) => {
   await page.goto(enNav);
   const enter = page.getByRole('button', { name: 'Enter Edit Mode' });
   const tab = page.getByText('API Tab', { exact: true }).first();
-  await enter.or(tab).first().waitFor({ timeout: 8000 });
-  if (await enter.isVisible()) await enter.click({ timeout: 5000 });
-  await tab.click({ timeout: 5000 });
+  // The form can take a while to load on a slow runner: 15s is still below
+  // the 20s expect timeout, so a loop can retry.
+  await enter.or(tab).first().waitFor({ timeout: 15000 });
+  if (await enter.isVisible()) await enter.click({ timeout: 15000 });
+  await tab.click({ timeout: 15000 });
 };
 
 const group = (page: Page, name: RegExp | string) =>
@@ -1055,9 +1061,10 @@ const openEmbed = async (page: Page, embed: string) => {
   await page.goto('about:blank');
   await page.goto(adminFieldsUrl);
   await maybeEnterEditMode(page);
+  // Bounded (below the 20s expect timeout) so a reload loop can retry
   const pill = page.getByText(embed, { exact: true }).last();
-  await pill.waitFor();
-  await pill.click();
+  await pill.waitFor({ timeout: 15000 });
+  await pill.click({ timeout: 5000 });
 };
 
 /** Edit mode can already be on (Tina remembers it); enter it only if offered. */
@@ -1955,13 +1962,17 @@ test.describe('custom admin fields', () => {
             '{ id: "3", name: "README.md", type: "file", parentId: "gone" }'
           )
       );
-      await expect(async () => {
-        await page.goto('about:blank');
-        await openEmbed(page, 'File Structure');
-        await expect(page.getByText('missing parent')).toBeVisible({
-          timeout: 4000,
-        });
-      }).toPass({ timeout: 30000 });
+      await untilShown(
+        () => nudge(adminFieldsDoc),
+        async () => {
+          await page.goto('about:blank');
+          await openEmbed(page, 'File Structure');
+          await expect(page.getByText('missing parent')).toBeVisible({
+            timeout: 4000,
+          });
+        },
+        30000
+      );
       errors.length = 0;
       await page.getByRole('button', { name: /delete README.md/i }).click();
       const file = await save(page, adminFieldsDoc);
@@ -2050,17 +2061,23 @@ test.describe('custom admin fields', () => {
               `fileStructure={[\n    ${deep}\n  ]}`
             )
         );
-        await expect(async () => {
-          await p.goto('about:blank');
-          await p.goto(url);
-          await maybeEnterEditMode(p);
-          const pill = p.getByText('File Structure', { exact: true }).last();
-          await pill.waitFor({ timeout: 20000 });
-          await pill.click();
-          await expect(p.getByText('10 items total')).toBeVisible({
-            timeout: 4000,
-          });
-        }).toPass({ timeout: 90000 });
+        // Tina can read the doc half-written and show a blank form: reload,
+        // and nudge after each miss so it indexes the finished file.
+        await untilShown(
+          () => nudge(adminFieldsDoc),
+          async () => {
+            await p.goto('about:blank');
+            await p.goto(url);
+            await maybeEnterEditMode(p);
+            const pill = p.getByText('File Structure', { exact: true }).last();
+            await pill.waitFor({ timeout: 10000 });
+            await pill.click({ timeout: 5000 });
+            await expect(p.getByText('10 items total')).toBeVisible({
+              timeout: 4000,
+            });
+          },
+          90000
+        );
         errors.length = 0;
         for (let i = 0; i < 9; i++) {
           await p
