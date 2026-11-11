@@ -240,6 +240,60 @@ const content = (path: string) =>
 const nudge = (file: string) => writeFileSync(file, readFileSync(file));
 
 /**
+ * What Tina's index serves for a fixture file, as JSON text (or undefined when
+ * it has no such document). The collection is the camel-cased content folder
+ * (`navigation-bar` is `navigationBar`).
+ */
+const indexedValues = async (file: string) => {
+  const [folder, ...rest] = path.relative(content(''), file).split(path.sep);
+  const collection = folder?.replace(/-(\w)/g, (_, c: string) =>
+    c.toUpperCase()
+  );
+  const response = await fetch(
+    `${test.info().project.metadata.tinaUrl}/graphql`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        query:
+          'query($c:String!,$r:String!){document(collection:$c,relativePath:$r){... on Document{_values}}}',
+        variables: { c: collection, r: rest.join('/') },
+      }),
+      signal: AbortSignal.timeout(5000),
+    }
+  );
+  const { data } = (await response.json()) as {
+    data?: { document?: { _values?: unknown } };
+  };
+  return JSON.stringify(data?.document?._values);
+};
+
+/**
+ * Writes a fixture file back, then waits until Tina's index serves what it
+ * served before the test (`before`), nudging after each miss. Without this the
+ * next test can open a page on a stale or half-read file. Throws when Tina
+ * never catches up, unless the test itself already failed.
+ */
+const putBack = async (
+  file: string,
+  original: string | Buffer,
+  before: string,
+  testFailed: boolean
+) => {
+  writeFileSync(file, original);
+  for (let attempt = 0; attempt < 15; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if ((await indexedValues(file).catch(() => '')) === before) return;
+    nudge(file);
+  }
+  if (!testFailed) {
+    throw new Error(
+      `Tina did not re-index ${path.basename(file)} after the test`
+    );
+  }
+};
+
+/**
  * Runs `step` until it passes (reload, then look), nudging the file after each
  * miss. No nudge before the first try: it rewrites the file in place, and a
  * reader can catch it half-written. Every action in `step` needs its own short
@@ -275,15 +329,14 @@ const withEdited = async (
 ) => {
   const file = content(path);
   const original = readFileSync(file, 'utf8');
+  const before = await indexedValues(file);
   writeFileSync(file, edit(original));
+  let failed = true;
   try {
     await run(() => nudge(file));
+    failed = false;
   } finally {
-    writeFileSync(file, original);
-    // Tina misses a write that lands right after another, so give the restore
-    // a second to be seen, then nudge. Nothing on the page shows a restore.
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    nudge(file);
+    await putBack(file, original, before, failed);
   }
 };
 
@@ -994,12 +1047,13 @@ const monacoCdn = /cdn\.jsdelivr\.net\/npm\/monaco-editor/;
 /** Runs `body`, then puts the file back exactly as it was. */
 const restoring = async (file: string, body: () => Promise<void>) => {
   const original = fs.readFileSync(file);
+  const before = await indexedValues(file);
+  let failed = true;
   try {
     await body();
+    failed = false;
   } finally {
-    fs.writeFileSync(file, original);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    nudge(file);
+    await putBack(file, original, before, failed);
   }
 };
 

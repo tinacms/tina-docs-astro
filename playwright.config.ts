@@ -24,6 +24,8 @@ export default defineConfig({
       testMatch: /edit\.spec\.ts/,
       // Some tests change fixture files for a moment, so one test runs at a time.
       fullyParallel: false,
+      // The tests ask Tina's GraphQL server (the `--port` below) what it has indexed.
+      metadata: { tinaUrl: 'http://localhost:4412' },
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4413' },
     },
   ],
