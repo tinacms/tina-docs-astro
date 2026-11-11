@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import {
+  type Locator,
+  type Page,
+  type Request,
+  expect,
+  test,
+} from '@playwright/test';
 
 // Fail a navigation test on any page error or console.error
 const failOnErrors = (page: Page, ignoreUrl?: RegExp) => {
@@ -227,26 +233,127 @@ test('click-to-edit selects fields and typing updates the preview', async ({
 const content = (path: string) =>
   join(process.cwd(), 'e2e/fixtures/site/content', path);
 
-/** Changes a fixture file for one test and always puts it back. */
-const withEdited = async (
-  path: string,
-  edit: (text: string) => string,
-  run: () => Promise<void>
+/**
+ * Writes a file's own bytes back. On CI Tina's watcher sometimes misses a
+ * write that lands soon after another, so a second write makes it re-index.
+ */
+const nudge = (file: string) => writeFileSync(file, readFileSync(file));
+
+/**
+ * What Tina's index serves for a fixture file, as JSON text (or undefined when
+ * it has no such document). The collection is the camel-cased content folder
+ * (`navigation-bar` is `navigationBar`).
+ */
+const indexedValues = async (file: string) => {
+  const [folder, ...rest] = path.relative(content(''), file).split(path.sep);
+  const collection = folder?.replace(/-(\w)/g, (_, c: string) =>
+    c.toUpperCase()
+  );
+  const response = await fetch(
+    `${test.info().project.metadata.tinaUrl}/graphql`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        query:
+          'query($c:String!,$r:String!){document(collection:$c,relativePath:$r){... on Document{_values}}}',
+        variables: { c: collection, r: rest.join('/') },
+      }),
+      signal: AbortSignal.timeout(5000),
+    }
+  );
+  const { data } = (await response.json()) as {
+    data?: { document?: { _values?: unknown } };
+  };
+  return JSON.stringify(data?.document?._values);
+};
+
+/**
+ * Writes a fixture file back, then waits until Tina's index serves what it
+ * served before the test (`before`), nudging after each miss. Without this the
+ * next test can open a page on a stale or half-read file. Throws when Tina
+ * never catches up, unless the test itself already failed.
+ */
+const putBack = async (
+  file: string,
+  original: string | Buffer,
+  before: string,
+  testFailed: boolean
 ) => {
-  const file = content(path);
-  const original = readFileSync(file, 'utf8');
-  writeFileSync(file, edit(original));
-  try {
-    await run();
-  } finally {
-    writeFileSync(file, original);
+  writeFileSync(file, original);
+  for (let attempt = 0; attempt < 15; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if ((await indexedValues(file).catch(() => '')) === before) return;
+    nudge(file);
+  }
+  if (!testFailed) {
+    throw new Error(
+      `Tina did not re-index ${path.basename(file)} after the test`
+    );
   }
 };
 
+/**
+ * Runs `step` until it passes (reload, then look), nudging the file after each
+ * miss. No nudge before the first try: it rewrites the file in place, and a
+ * reader can catch it half-written. Every action in `step` needs its own short
+ * timeout, so a missing element ends the try instead of the test.
+ */
+const untilShown = (
+  nudgeFile: () => void,
+  step: () => Promise<void>,
+  timeout?: number
+) => {
+  let missed = false;
+  return expect(async () => {
+    if (missed) nudgeFile();
+    try {
+      await step();
+    } catch (error) {
+      missed = true;
+      throw error;
+    }
+  }).toPass({ timeout });
+};
+
+/**
+ * Changes a fixture file for one test and always puts it back, then nudges so
+ * Tina indexes the restore before the next test reads it. `run` gets a nudge
+ * for the edited file: call it inside a reload-until-shown loop, because Tina
+ * can miss the edit itself.
+ */
+const withEdited = async (
+  path: string,
+  edit: (text: string) => string,
+  run: (nudgeEdit: () => void) => Promise<void>
+) => {
+  const file = content(path);
+  const original = readFileSync(file, 'utf8');
+  const before = await indexedValues(file);
+  writeFileSync(file, edit(original));
+  let failed = true;
+  try {
+    await run(() => nudge(file));
+    failed = false;
+  } finally {
+    await putBack(file, original, before, failed);
+  }
+};
+
+// Reload loops run apiTab more than once, and Tina remembers edit mode, so the
+// button is only there the first time. Wait for the button or the tab, press
+// the button only if it is there, and bound every step so a loop can retry.
 const apiTab = async (page: Page) => {
+  // A hash-only navigation would keep the form that is already open
+  await page.goto('about:blank');
   await page.goto(enNav);
-  await enterEditMode(page);
-  await page.getByText('API Tab', { exact: true }).first().click();
+  const enter = page.getByRole('button', { name: 'Enter Edit Mode' });
+  const tab = page.getByText('API Tab', { exact: true }).first();
+  // The form can take a while to load on a slow runner: 15s is still below
+  // the 20s expect timeout, so a loop can retry.
+  await enter.or(tab).first().waitFor({ timeout: 15000 });
+  if (await enter.isVisible()) await enter.click({ timeout: 15000 });
+  await tab.click({ timeout: 15000 });
 };
 
 const group = (page: Page, name: RegExp | string) =>
@@ -304,9 +411,16 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text,
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+        });
         const boxes = page.getByRole('checkbox');
         await boxes.nth(2).uncheck();
         await boxes.nth(3).uncheck();
@@ -334,11 +448,20 @@ test.describe('API group picker', () => {
           /\\"endpoints\\":\[\{\\"id\\":\\"GET:\/items\\"\}[^\]]*\]/,
           '\\"endpoints\\":[]'
         ),
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
         // [] publishes all four, so all four show as ticked
-        await expect(page.getByRole('checkbox')).toHaveCount(4);
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+          for (const box of await page.getByRole('checkbox').all()) {
+            await expect(box).toBeChecked({ timeout: 4000 });
+          }
+        });
         for (const box of await page.getByRole('checkbox').all()) {
           await expect(box).toBeChecked();
         }
@@ -363,9 +486,16 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text,
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('checkbox')).toHaveCount(4, {
+            timeout: 4000,
+          });
+        });
         const boxes = page.getByRole('checkbox');
         await boxes.nth(1).uncheck();
         await boxes.nth(2).uncheck();
@@ -480,10 +610,17 @@ test.describe('API group picker', () => {
     await withEdited(
       path,
       (text) => text.replace('GET:/items/{itemId}', 'GET:/gone'),
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
-        await expect(page.getByRole('alert')).toContainText('GET:/gone');
+      async (nudgeEdit) => {
+        // Reload until Tina shows the edit
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByRole('alert')).toContainText('GET:/gone', {
+            timeout: 4000,
+          });
+        });
         // Kept, and shown as a ticked "missing" entry the editor can remove
         await expect(page.getByLabel('GET:/gone (missing)')).toBeChecked();
         await page.getByRole('button', { name: 'API Tab' }).click();
@@ -504,11 +641,16 @@ test.describe('API group picker', () => {
           /\\"endpoints\\":\[\{\\"id\\":\\"GET:\/items\\"\}[^\]]*\]/,
           '\\"endpoints\\":[{\\"id\\":\\"GET:/gone\\"}]'
         ),
-      async () => {
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
+      async (nudgeEdit) => {
         const stale = page.getByLabel('GET:/gone (missing)');
-        await expect(stale).toBeChecked();
+        // Reload until Tina shows the edit
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(stale).toBeChecked({ timeout: 4000 });
+        });
         await expect(stale).toBeDisabled();
         await expect(page.getByRole('alert')).toContainText(
           'Tick another endpoint, then untick it to remove'
@@ -630,14 +772,15 @@ test.describe('apiReference embed', () => {
     await withEdited(
       'docs/api-documentation/overview.mdx',
       (text) => text.replace('get:/items', 'get:/gone'),
-      async () => {
+      async (nudgeEdit) => {
         // Tina reindexes a changed file a moment later
-        await expect(async () => {
+        await untilShown(nudgeEdit, async () => {
           const response = await request.post(
             '/tina-island/doc?locale=en&path=api-documentation/overview.mdx',
             {
               headers: { 'content-type': 'application/x-tina-preview+json' },
               data: '{}',
+              timeout: 5000,
             }
           );
           expect(response.status()).toBe(200);
@@ -647,7 +790,7 @@ test.describe('apiReference embed', () => {
             'fixture-api.json: endpoint &quot;GET:/gone&quot; not found'
           );
           expect(html).toContain('API overview');
-        }).toPass();
+        });
       }
     );
   });
@@ -658,13 +801,14 @@ test.describe('apiReference embed', () => {
     await withEdited(
       'apiSchema/fixture-api.json',
       (text) => text.replaceAll('List items', 'List items FRESH'),
-      async () => {
+      async (nudgeEdit) => {
         const post = (url: string) =>
           request.post(url, {
             headers: { 'content-type': 'application/x-tina-preview+json' },
             data: '{}',
+            timeout: 5000,
           });
-        await expect(async () => {
+        await untilShown(nudgeEdit, async () => {
           const doc = await (
             await post(
               '/tina-island/doc?locale=en&path=api-documentation/overview.mdx'
@@ -678,10 +822,12 @@ test.describe('apiReference embed', () => {
           ).text();
           expect(nav).toContain('List items FRESH');
           const full = await (
-            await request.get('/docs/api-documentation/all-routes')
+            await request.get('/docs/api-documentation/all-routes', {
+              timeout: 5000,
+            })
           ).text();
           expect(full).toContain('List items FRESH');
-        }).toPass();
+        });
       }
     );
   });
@@ -693,9 +839,12 @@ test.describe('apiReference embed', () => {
 const openEmbedPicker = async (page: Page, doc: string) => {
   await page.goto(`/admin/index.html#/collections/edit/docs/${doc}`);
   await page.reload();
-  await enterEditMode(page);
-  await page.getByText('API Reference', { exact: true }).click();
-  await expect(page.locator('select').first()).toBeVisible();
+  const enter = page.getByRole('button', { name: 'Enter Edit Mode' });
+  const block = page.getByText('API Reference', { exact: true });
+  await enter.or(block).first().waitFor({ timeout: 8000 });
+  if (await enter.isVisible()) await enter.click({ timeout: 5000 });
+  await block.click({ timeout: 5000 });
+  await expect(page.locator('select').first()).toBeVisible({ timeout: 5000 });
 };
 
 const embedPath = 'docs/api-documentation/empty.mdx';
@@ -711,11 +860,13 @@ test.describe('API picker states', () => {
           'schemaFile=""',
           'schemaFile="fixture-api.json|GET:/gone"'
         ),
-      async () => {
-        await expect(async () => {
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
           await openEmbedPicker(page, 'api-documentation/empty');
-          await expect(page.getByRole('alert')).toContainText('GET:/gone');
-        }).toPass();
+          await expect(page.getByRole('alert')).toContainText('GET:/gone', {
+            timeout: 4000,
+          });
+        });
         // Kept as a selected, labelled "missing" option; nothing was changed
         await expect(page.locator('select').nth(1)).toHaveValue('GET:/gone');
         await expect(
@@ -735,11 +886,13 @@ test.describe('API picker states', () => {
     await withEdited(
       embedPath,
       (text) => text.replace('schemaFile=""', 'schemaFile="gone.json"'),
-      async () => {
-        await expect(async () => {
+      async (nudgeEdit) => {
+        await untilShown(nudgeEdit, async () => {
           await openEmbedPicker(page, 'api-documentation/empty');
-          await expect(page.getByRole('alert')).toContainText('gone.json');
-        }).toPass();
+          await expect(page.getByRole('alert')).toContainText('gone.json', {
+            timeout: 4000,
+          });
+        });
         await expect(page.locator('select').first()).toHaveValue('gone.json');
       }
     );
@@ -756,11 +909,18 @@ test.describe('API picker states', () => {
     await withEdited(
       'apiSchema/fixture-api.json',
       (text) => text.replace('List items', longSummary),
-      async () => {
+      async (nudgeEdit) => {
         await page.setViewportSize({ width: 390, height: 800 });
-        await apiTab(page);
-        await group(page, '🔌 items (fixture-api.json)').click();
-        await expect(page.getByText(longSummary)).toBeVisible();
+        // Reload until Tina shows the edit
+        await untilShown(nudgeEdit, async () => {
+          await apiTab(page);
+          await group(page, '🔌 items (fixture-api.json)').click({
+            timeout: 5000,
+          });
+          await expect(page.getByText(longSummary)).toBeVisible({
+            timeout: 4000,
+          });
+        });
         expect(await overflows(page.locator('fieldset'))).toBe(false);
         expect(
           await overflows(page.getByText(/Pick a schema, then a tag/))
@@ -775,12 +935,16 @@ test.describe('API picker states', () => {
     await withEdited(
       embedPath,
       (text) => text.replace('schemaFile=""', 'schemaFile="fixture-api.json"'),
-      async () => {
+      async (nudgeEdit) => {
         // The embed form opens from the editor, so open it wide, then shrink.
-        await expect(async () => {
+        // Reload until Tina shows the edit.
+        await untilShown(nudgeEdit, async () => {
+          await page.goto('about:blank');
           await openEmbedPicker(page, 'api-documentation/empty');
-          await expect(page.getByText(/An API Schema file/)).toBeVisible();
-        }).toPass();
+          await expect(page.getByText(/An API Schema file/)).toBeVisible({
+            timeout: 4000,
+          });
+        });
         await page.setViewportSize({ width: 390, height: 800 });
         expect(await overflows(page.getByText(/An API Schema file/))).toBe(
           false
@@ -797,11 +961,10 @@ test.describe('API picker states', () => {
     unlinkSync(schema);
     try {
       await expect(async () => {
-        await page.goto(enNav);
-        await page.reload();
-        await enterEditMode(page);
-        await page.getByText('API Tab', { exact: true }).first().click();
-        await page.getByText('🔌 items (fixture-api.json)').click();
+        await apiTab(page);
+        await page.getByText('🔌 items (fixture-api.json)').click({
+          timeout: 5000,
+        });
         await expect(
           page.getByText('Add a schema in API Schema first')
         ).toBeVisible({ timeout: 3000 });
@@ -836,13 +999,14 @@ test.describe('API picker states', () => {
       await withEdited(
         'docs/api-documentation/overview.mdx',
         (text) => text.replace('fixture-api.json', 'broken.json'),
-        async () => {
+        async (nudgeEdit) => {
           const post = (url: string) =>
             request.post(url, {
               headers: { 'content-type': 'application/x-tina-preview+json' },
               data: '{}',
+              timeout: 5000,
             });
-          await expect(async () => {
+          await untilShown(nudgeEdit, async () => {
             const doc = await post(
               '/tina-island/doc?locale=en&path=api-documentation/overview.mdx'
             );
@@ -851,7 +1015,7 @@ test.describe('API picker states', () => {
             expect(html).toContain('role="alert"');
             expect(html).toContain('broken.json: not valid JSON');
             expect(html).toContain('API overview');
-          }).toPass();
+          });
           // The sidebar island renders too, with the other groups
           const nav = await post(
             '/tina-island/nav?locale=en&current=/docs/api-documentation/overview'
@@ -880,21 +1044,16 @@ const adminFieldsUrl =
 const settingsUrl = '/admin/index.html#/collections/edit/settings/config';
 const monacoCdn = /cdn\.jsdelivr\.net\/npm\/monaco-editor/;
 
-/**
- * Writes a file's own bytes back. On CI Tina's watcher sometimes misses a
- * write that lands soon after another, so a second write makes it re-index.
- */
-const nudge = (file: string) => fs.writeFileSync(file, fs.readFileSync(file));
-
 /** Runs `body`, then puts the file back exactly as it was. */
 const restoring = async (file: string, body: () => Promise<void>) => {
   const original = fs.readFileSync(file);
+  const before = await indexedValues(file);
+  let failed = true;
   try {
     await body();
+    failed = false;
   } finally {
-    fs.writeFileSync(file, original);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    nudge(file);
+    await putBack(file, original, before, failed);
   }
 };
 
@@ -905,19 +1064,78 @@ const restoring = async (file: string, body: () => Promise<void>) => {
  */
 const save = async (page: Page, file: string, until?: string) => {
   const before = fs.readFileSync(file, 'utf8');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect
-    .poll(
-      () => {
-        const now = fs.readFileSync(file, 'utf8');
-        if (!now || now === before) return false;
-        return until ? now.includes(until) : true;
-      },
-      { timeout: 15000 }
-    )
-    .toBe(true);
+  // The file changes before Tina's request finishes; leaving the page in
+  // between aborts it ("Failed to fetch"), so wait for the POSTs to settle.
+  const inflight = new Set<Request>();
+  const started = (r: Request) => r.method() === 'POST' && inflight.add(r);
+  const ended = (r: Request) => inflight.delete(r);
+  page.on('request', started);
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  try {
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect
+      .poll(
+        () => {
+          const now = fs.readFileSync(file, 'utf8');
+          if (!now || now === before) return false;
+          return until ? now.includes(until) : true;
+        },
+        { timeout: 15000 }
+      )
+      .toBe(true);
+    await expect.poll(() => inflight.size).toBe(0);
+  } finally {
+    page.off('request', started);
+    page.off('requestfinished', ended);
+    page.off('requestfailed', ended);
+  }
   return fs.readFileSync(file, 'utf8');
 };
+
+/** The first Monaco editor, with a failure message that names the CDN when it never loads. */
+const monacoEditor = async (page: Page) => {
+  const editor = page.locator('.monaco-editor').first();
+  await expect(
+    editor,
+    'Monaco did not load: the code field fell back to a textarea. Is cdn.jsdelivr.net reachable?'
+  ).toBeVisible({ timeout: 30000 });
+  return editor;
+};
+
+type MonacoWindow = typeof globalThis & {
+  monaco: {
+    editor: {
+      getEditors: () => {
+        getValue: () => string;
+        focus: () => void;
+        setPosition: (position: unknown) => void;
+        getModel: () => {
+          getFullModelRange: () => { getEndPosition: () => unknown };
+        } | null;
+      }[];
+    };
+  };
+};
+
+const editorText = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as MonacoWindow).monaco.editor
+      .getEditors()[0]
+      ?.getValue()
+  );
+
+/** Focuses the first editor with the cursor after its last character. */
+const focusEditorEnd = (page: Page) =>
+  page.evaluate(() => {
+    const editor = (
+      window as unknown as MonacoWindow
+    ).monaco.editor.getEditors()[0];
+    const end = editor?.getModel()?.getFullModelRange().getEndPosition();
+    if (!editor || !end) throw new Error('no Monaco editor model');
+    editor.setPosition(end);
+    editor.focus();
+  });
 
 /** Opens the admin-fields page and one of its embeds from the body field. */
 const openEmbed = async (page: Page, embed: string) => {
@@ -925,9 +1143,10 @@ const openEmbed = async (page: Page, embed: string) => {
   await page.goto('about:blank');
   await page.goto(adminFieldsUrl);
   await maybeEnterEditMode(page);
+  // Bounded (below the 20s expect timeout) so a reload loop can retry
   const pill = page.getByText(embed, { exact: true }).last();
-  await pill.waitFor();
-  await pill.click();
+  await pill.waitFor({ timeout: 15000 });
+  await pill.click({ timeout: 5000 });
 };
 
 /** Edit mode can already be on (Tina remembers it); enter it only if offered. */
@@ -1124,8 +1343,18 @@ test.describe('custom admin fields', () => {
           permanent: true,
         });
         fs.writeFileSync(settingsFile, JSON.stringify(config, null, 2));
-        await page.goto(settingsUrl);
-        await maybeEnterEditMode(page);
+        // Reload until Tina shows the new redirect
+        await untilShown(
+          () => nudge(settingsFile),
+          async () => {
+            await page.goto('about:blank');
+            await page.goto(settingsUrl);
+            await maybeEnterEditMode(page);
+            await expect(
+              page.getByText(longSource.slice(1), { exact: true })
+            ).toBeVisible({ timeout: 4000 });
+          }
+        );
         await expect(
           page.getByRole('radiogroup', { name: 'Theme' })
         ).toBeVisible();
@@ -1316,15 +1545,17 @@ test.describe('custom admin fields', () => {
           .last()
           .click();
 
-        const editor = page.locator('.monaco-editor').first();
-        await expect(editor).toBeVisible({ timeout: 30000 });
+        const editor = await monacoEditor(page);
         await expect(editor).toContainText('const a = 1;');
         await expect(page.getByText('�')).toHaveCount(0);
 
-        await editor.click();
-        await page.keyboard.press('Control+End');
+        // Cursor to the end through the editor, not a key chord, then type
+        const before = await editorText(page);
+        await focusEditorEnd(page);
         await page.keyboard.type('\nconst d = 4;');
-        await expect(editor).toContainText('const d = 4;');
+        await expect
+          .poll(() => editorText(page), { message: 'typed text in the editor' })
+          .toBe(`${before}\nconst d = 4;`);
         const file = await save(page, adminFieldsDoc, stored('const d = 4;'));
         expect(file).toContain(stored('const d = 4;'));
         expect(loaders).toHaveLength(1);
@@ -1338,6 +1569,36 @@ test.describe('custom admin fields', () => {
           expect(text).toContain('const d = 4;');
           expect(text).not.toContain('�');
         }).toPass({ timeout: 30000 });
+      });
+      expect(errors).toEqual([]);
+    });
+
+    test('fast typing under a slow CPU keeps its order', async ({ page }) => {
+      const errors = failOnErrors(page);
+      await restoring(adminFieldsDoc, async () => {
+        await page.goto(adminFieldsUrl);
+        await maybeEnterEditMode(page);
+        await page
+          .getByText('Code Accordion (Recipe)', { exact: true })
+          .last()
+          .click();
+        await monacoEditor(page);
+        const before = await editorText(page);
+        await focusEditorEnd(page);
+
+        // A slow main thread makes the form's value lag the editor by renders;
+        // with no delay between keys the editor was reset to older text.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+        const typed = '\nconst fast = 12345678;';
+        await page.keyboard.type(typed, { delay: 0 });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+        await expect
+          .poll(() => editorText(page), { message: 'typed text in the editor' })
+          .toBe(`${before}${typed}`);
+        // The form kept it too: it saves
+        await save(page, adminFieldsDoc, stored('const fast = 12345678;'));
       });
       expect(errors).toEqual([]);
     });
@@ -1783,13 +2044,17 @@ test.describe('custom admin fields', () => {
             '{ id: "3", name: "README.md", type: "file", parentId: "gone" }'
           )
       );
-      await expect(async () => {
-        await page.goto('about:blank');
-        await openEmbed(page, 'File Structure');
-        await expect(page.getByText('missing parent')).toBeVisible({
-          timeout: 4000,
-        });
-      }).toPass({ timeout: 30000 });
+      await untilShown(
+        () => nudge(adminFieldsDoc),
+        async () => {
+          await page.goto('about:blank');
+          await openEmbed(page, 'File Structure');
+          await expect(page.getByText('missing parent')).toBeVisible({
+            timeout: 4000,
+          });
+        },
+        30000
+      );
       errors.length = 0;
       await page.getByRole('button', { name: /delete README.md/i }).click();
       const file = await save(page, adminFieldsDoc);
@@ -1878,17 +2143,23 @@ test.describe('custom admin fields', () => {
               `fileStructure={[\n    ${deep}\n  ]}`
             )
         );
-        await expect(async () => {
-          await p.goto('about:blank');
-          await p.goto(url);
-          await maybeEnterEditMode(p);
-          const pill = p.getByText('File Structure', { exact: true }).last();
-          await pill.waitFor({ timeout: 20000 });
-          await pill.click();
-          await expect(p.getByText('10 items total')).toBeVisible({
-            timeout: 4000,
-          });
-        }).toPass({ timeout: 90000 });
+        // Tina can read the doc half-written and show a blank form: reload,
+        // and nudge after each miss so it indexes the finished file.
+        await untilShown(
+          () => nudge(adminFieldsDoc),
+          async () => {
+            await p.goto('about:blank');
+            await p.goto(url);
+            await maybeEnterEditMode(p);
+            const pill = p.getByText('File Structure', { exact: true }).last();
+            await pill.waitFor({ timeout: 10000 });
+            await pill.click({ timeout: 5000 });
+            await expect(p.getByText('10 items total')).toBeVisible({
+              timeout: 4000,
+            });
+          },
+          90000
+        );
         errors.length = 0;
         for (let i = 0; i < 9; i++) {
           await p
@@ -1989,13 +2260,17 @@ test.describe('colour scheme', () => {
     extra: object = {}
   ) => {
     const title = withScheme(colorScheme, extra);
-    await expect
-      .poll(async () =>
-        (await (await page.request.get(docPage)).text()).includes(
-          `content="${title}"`
-        )
-      )
-      .toBe(true);
+    await untilShown(
+      () => nudge(settingsFile),
+      async () => {
+        const html = await (
+          await page.request.get(docPage, { timeout: 5000 })
+        ).text();
+        expect(html.includes(`content="${title}"`), `page has ${title}`).toBe(
+          true
+        );
+      }
+    );
   };
   const rgb = (hex: string) => {
     const n = Number.parseInt(hex.slice(1), 16);
@@ -2033,17 +2308,19 @@ test.describe('colour scheme', () => {
 
   /** Opens Settings once Tina serves the file with `title`. */
   const openSettings = async (page: Page, title: string) => {
-    await expect
-      .poll(async () => {
+    await untilShown(
+      () => nudge(settingsFile),
+      async () => {
         await page.goto('about:blank');
         await page.goto(settingsUrl);
         await maybeEnterEditMode(page);
-        return page
-          .locator('input[name="title"]')
-          .inputValue({ timeout: 5000 })
-          .catch(() => '');
-      })
-      .toBe(title);
+        expect(
+          await page
+            .locator('input[name="title"]')
+            .inputValue({ timeout: 5000 })
+        ).toBe(title);
+      }
+    );
   };
   const openGroup = async (page: Page, ...groups: string[]) => {
     for (const group of ['Colour Scheme', ...groups]) {
