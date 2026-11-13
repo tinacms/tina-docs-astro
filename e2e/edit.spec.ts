@@ -132,6 +132,71 @@ test('the nav island returns each locale its own links', async ({
   for (const href of en) expect(href).not.toMatch(/^\/docs\/zh/);
 });
 
+test('the header island returns the header, with only same-locale alternates', async ({
+  request,
+}) => {
+  const alternates = JSON.stringify({
+    zh: '/docs/zh/guides/embeds',
+    en: '//evil.example',
+    xx: '/docs/xx',
+  });
+  const response = await request.post(
+    `/tina-island/header?locale=en&current=/docs/guides/embeds&siteTitle=Fixture&alternates=${encodeURIComponent(alternates)}`,
+    {
+      headers: { 'content-type': 'application/x-tina-preview+json' },
+      data: '{}',
+    }
+  );
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('<header');
+  const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  expect(hrefs).toContain('/docs/zh/guides/embeds');
+  for (const href of hrefs) {
+    expect(href).not.toContain('evil.example');
+    expect(href).not.toBe('/docs/xx');
+  }
+});
+
+test('editing the navigation updates the header tabs and CTA in the preview', async ({
+  page,
+}) => {
+  const errors = failOnErrors(page);
+  // Wide enough that the preview shows the desktop header tabs
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await enterEditMode(page);
+  const preview = page.frameLocator('#tina-iframe');
+  const tabs = preview.locator('header nav[aria-label="Sections"] a');
+  await expect(tabs.first()).toHaveText('Docs', { timeout: 30000 });
+
+  const tabTitle = page.locator('input[name="tabs.0.title"]');
+  await expect(async () => {
+    await page.getByText('Referenced Files').click({ timeout: 2000 });
+    await page.getByText('docs-navigation-bar').click({ timeout: 2000 });
+    await page
+      .getByText('Docs Tab', { exact: true })
+      .first()
+      .click({ timeout: 2000 });
+    await expect(tabTitle).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await tabTitle.fill('Edited Tab');
+  await expect(tabs.first()).toHaveText('Edited Tab');
+
+  await page.getByRole('button', { name: 'docs-navigation-bar' }).click();
+  await page.getByText('CTA Buttons', { exact: true }).click();
+  await page.getByText('Button 1', { exact: true }).click();
+  await page.locator('input[name="ctaButtons.button1.label"]').fill('New CTA');
+  await expect(preview.locator('header a[target="_blank"]').first()).toHaveText(
+    'New CTA'
+  );
+
+  // The header controls still work once the island HTML has been replaced
+  await preview.locator('header [data-search-open]').click();
+  await expect(preview.locator('[data-search-dialog]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('mermaid diagrams survive a live edit', async ({ page }) => {
   await page.goto('/admin/index.html#/~/docs/guides/diagrams');
   await page.getByRole('button', { name: 'Enter Edit Mode' }).click();

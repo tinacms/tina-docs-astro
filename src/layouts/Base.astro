@@ -2,9 +2,10 @@
 import { sanitizeImageSrc } from '@tinacms/astro/sanitize';
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import Header from '../components/layout/Header.astro';
+import SearchDialog from '../components/layout/SearchDialog.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import ThemeSelector from '../components/layout/ThemeSelector.astro';
-import { navWrapper } from '../lib/islands';
+import { encodeAlternates, headerWrapper, navWrapper } from '../lib/islands';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
 import type { NavData } from '../lib/nav';
@@ -102,7 +103,9 @@ const pageUrl =
     <div class="flex min-h-screen flex-col bg-background-color">
       <div class="flex flex-1 flex-col items-center">
         <div class="relative flex w-full flex-col pb-2">
-          <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
+          <TinaIsland name="header" wrapper={headerWrapper} params={{ locale, current, siteTitle, alternates: encodeAlternates(alternates) }}>
+            <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
+          </TinaIsland>
           <div class="mx-auto flex w-full max-w-[2560px] flex-col gap-4 md:flex-row md:p-4">
             <aside data-site-sidebar class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
               <TinaIsland name="nav" wrapper={navWrapper} params={{ locale, current }}>
@@ -116,6 +119,7 @@ const pageUrl =
         </div>
       </div>
     </div>
+    <SearchDialog />
     <ThemeSelector selected={theme} />
     <script>
       import '../scripts/behaviors';
