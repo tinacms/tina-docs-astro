@@ -9,6 +9,9 @@ import { renderToString } from 'react-dom/server';
 import { lazyField } from '../tina/admin-fields/lazy-field';
 import { parseSwaggerJson } from '../tina/admin-fields/swagger-parser';
 import { docToMarkdown } from '../src/lib/markdown';
+import { endpointMarkdown } from '../src/lib/api-markdown';
+import type { Endpoint } from '../src/lib/api-schema';
+import { markdownUrlOf } from '../src/lib/routes';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
@@ -250,6 +253,148 @@ test.describe('tables in Markdown output', () => {
   });
 });
 
+test.describe('Markdown output structure', () => {
+  test('a blockquote keeps its text, formatting and links', () => {
+    const out = toMarkdown(
+      '> Quoted **bold** and [a link](/x).\n> Second line.'
+    );
+    expect(out).toContain(
+      '> Quoted **bold** and [a link](/x).\n> Second line.'
+    );
+    const quote = parse(out).children.find((n) => n.type === 'blockquote');
+    expect(quote?.children?.map((n) => n.text ?? '').join('')).toContain(
+      'Second line.'
+    );
+  });
+
+  test('a fence is longer than any backtick run in the code', () => {
+    const inner = '```js\nconst a = 1;\n```';
+    const out = toMarkdown(`\`\`\`\`md\n${inner}\n\`\`\`\`\n\nAfter.`);
+    expect(out).toContain(`\`\`\`\`md\n${inner}\n\`\`\`\``);
+    // Re-parsed, the code is intact and the paragraph after it is not code.
+    const nodes = parse(out).children;
+    const code = nodes.find((n) => n.type === 'code_block') as
+      | { value?: string }
+      | undefined;
+    expect(code?.value).toBe(inner);
+    expect(nodes.at(-1)?.type).toBe('p');
+  });
+
+  test('a code block with a five-backtick run gets a six-backtick fence', () => {
+    const body = {
+      children: [{ type: 'code_block', lang: 'md', value: 'a ````` b' }],
+    };
+    expect(docToMarkdown({ title: 'T', body })).toBe(
+      '# T\n\n``````md\na ````` b\n``````\n'
+    );
+  });
+
+  test('a file structure keeps its nesting', () => {
+    const out = toMarkdown(
+      [
+        '<fileStructure',
+        '  fileStructure={[',
+        '    { id: "1", name: "src", type: "folder" },',
+        '    { id: "2", name: "pages", type: "folder", parentId: "1" },',
+        '    { id: "3", name: "index.astro", type: "file", parentId: "2" },',
+        '    { id: "4", name: "package.json", type: "file" }',
+        '  ]}',
+        '  caption="A tree"',
+        '/>',
+      ].join('\n')
+    );
+    expect(out).toContain(
+      '```\nsrc/\n  pages/\n    index.astro\npackage.json\n```\n\n_A tree_'
+    );
+  });
+
+  test('an endpoint lists its schema fields, nested, and its example', () => {
+    const endpoint: Endpoint = {
+      id: 'POST:/items',
+      method: 'POST',
+      path: '/items',
+      tags: [],
+      parameters: [],
+      requestBody: {
+        required: true,
+        content: ['application/json', 'application/xml'].map((contentType) => ({
+          contentType,
+          schema: {
+            type: 'object',
+            properties: [
+              { name: 'name', required: true, schema: { type: 'string' } },
+              {
+                name: 'owner',
+                required: false,
+                schema: {
+                  type: 'object',
+                  properties: [
+                    {
+                      name: 'email',
+                      required: false,
+                      schema: { type: 'string', format: 'email' },
+                    },
+                  ],
+                },
+              },
+              {
+                name: 'children',
+                required: false,
+                schema: {
+                  type: 'Node[]',
+                  items: { type: 'Node', ref: 'Node', recursive: true },
+                },
+              },
+            ],
+          },
+        })),
+      },
+      responses: [
+        {
+          status: '201',
+          description: 'Created',
+          content: [
+            {
+              contentType: 'application/json',
+              schema: { type: 'string', enumValues: ['a', 'b'] },
+              example: { id: 'abc' },
+            },
+          ],
+        },
+      ],
+    };
+    expect(endpointMarkdown(endpoint)).toBe(
+      [
+        '### POST /items',
+        '',
+        '**Request body** (required)',
+        '- `application/json`, `application/xml`: object',
+        '  - `name` (string, required)',
+        '  - `owner` (object)',
+        '    - `email` (string (email))',
+        '  - `children` (Node[]) (recursive: see `Node`)',
+        '',
+        '**Responses**',
+        '- `201` – Created',
+        '  - `application/json`: string, enum: a, b',
+        '',
+        '    ```json',
+        '    {',
+        '      "id": "abc"',
+        '    }',
+        '    ```',
+      ].join('\n')
+    );
+  });
+
+  test('the Markdown URL is the page URL plus .md, the index included', () => {
+    expect(markdownUrlOf('en', 'index.mdx')).toBe('/docs.md');
+    expect(markdownUrlOf('zh', 'index.mdx')).toBe('/docs/zh.md');
+    expect(markdownUrlOf('en', 'a/index.mdx')).toBe('/docs/a.md');
+    expect(markdownUrlOf('en', 'a/b.mdx')).toBe('/docs/a/b.md');
+  });
+});
+
 // Checks the generated routes against our model of Vercel's router (first
 // src+has match wins, `continue` routes only add headers, `has.value` anchored
 // with no flags), not Vercel itself. Live behaviour needs a deployment.
@@ -278,10 +423,10 @@ test.describe('Accept: text/markdown routes', () => {
     simulate(routes, path, accept).dest;
 
   test('docs URLs map to their .md twin', () => {
-    expect(dest('/docs')).toBe('/docs/index.md');
-    expect(dest('/docs/')).toBe('/docs/index.md');
-    expect(dest('/docs/zh')).toBe('/docs/zh/index.md');
-    expect(dest('/docs/zh/')).toBe('/docs/zh/index.md');
+    expect(dest('/docs')).toBe('/docs.md');
+    expect(dest('/docs/')).toBe('/docs.md');
+    expect(dest('/docs/zh')).toBe('/docs/zh.md');
+    expect(dest('/docs/zh/')).toBe('/docs/zh.md');
     expect(dest('/docs/a/b')).toBe('/docs/a/b.md');
     expect(dest('/docs/a/b/')).toBe('/docs/a/b.md');
     expect(dest('/docs/zh/a')).toBe('/docs/zh/a.md');
@@ -344,7 +489,7 @@ test.describe('Accept: text/markdown routes', () => {
       en: { prefix: '/docs' },
       fr: { prefix: '/docs/fr' },
     });
-    expect(simulate(extra, '/docs/fr', md).dest).toBe('/docs/fr/index.md');
+    expect(simulate(extra, '/docs/fr', md).dest).toBe('/docs/fr.md');
   });
 });
 

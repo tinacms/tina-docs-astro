@@ -7,12 +7,14 @@ export const slugOf = (relativePath: string) =>
 export const docUrl = (locale: Locale, slug: string) =>
   slug ? `${locales[locale].prefix}/${slug}` : locales[locale].prefix;
 
-/** Accepts only plain slug segments; blocks traversal and odd characters. */
-export const markdownUrlOf = (locale: Locale, relativePath: string) => {
-  const slug = slugOf(relativePath);
-  return slug ? `${docUrl(locale, slug)}.md` : `${docUrl(locale, '')}/index.md`;
-};
+/**
+ * The page URL plus `.md`: `/docs.md`, `/docs/a/b.md`. The locale index is also
+ * served at `<prefix>/index.md`.
+ */
+export const markdownUrlOf = (locale: Locale, relativePath: string) =>
+  `${docUrl(locale, slugOf(relativePath))}.md`;
 
+/** Accepts only plain slug segments; blocks traversal and odd characters. */
 export const isSafeSlug = (slug: string) =>
   slug === '' ||
   slug.split('/').every((part) => /^[\p{L}\p{N}_-]+$/u.test(part));

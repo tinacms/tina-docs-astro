@@ -64,7 +64,7 @@ A code block with the language `mermaid` renders as a diagram in the browser, us
 
 ## Markdown URLs
 
-Append `.md` to any docs URL (`/docs/guides/embeds.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
+Append `.md` to any docs URL (`/docs/guides/embeds.md`, `/docs.md`; a locale index is also at `/docs/index.md`). Each embed has a plain-Markdown form. Every page links to it with `<link rel="alternate" type="text/markdown">`. The Copy menu's Open in ChatGPT and Open in Claude items send the page's `.md` URL to those tools, so they only work on a publicly reachable site.
 
 On Vercel, a docs URL requested with `Accept: text/markdown` returns the page's Markdown, the same body as its `.md` URL; every other client gets HTML, and `/docs` responses carry `Vary: Accept`. The build adds header-conditional routes to `.vercel/output/config.json` (`src/lib/negotiation.ts`), and fails if the adapter's output shape changes. Limits: the match is on the header text, so q-values that reorder `text/markdown` and `text/html` are not honoured (`tina-docs` honours them); media types must be lowercase; and `/docs/r/<alias>/` with a trailing slash plus that header returns 404, because the adapter's redirect sources have no trailing slash.
 

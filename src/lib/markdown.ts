@@ -1,6 +1,8 @@
 import { assertApiEmbeds, resolveEmbed, withApiContext } from './api-embeds';
 import { endpointMarkdown } from './api-markdown';
 import type { ApiSchema } from './api-schema';
+import { fileTreeRows } from './file-tree';
+import { fence } from './markdown-fence';
 
 type Node = {
   type: string;
@@ -25,7 +27,8 @@ const kids = (content: unknown): Node[] => {
   return (content as { children?: Node[] } | null | undefined)?.children ?? [];
 };
 
-const fence = (code: string, lang = '') => `\`\`\`${lang}\n${code}\n\`\`\``;
+/** Node types `inline()` renders; anything else is a block. */
+const INLINE = new Set(['text', 'a', 'img', 'break']);
 
 function inline(nodes: Node[]): string {
   return nodes
@@ -130,12 +133,13 @@ function embed(name: string, props: Record<string, unknown>): string {
         )
         .join('\n\n');
     case 'fileStructure':
+      // The same tree the page shows: two spaces per level, folders end in `/`.
       return (
         fence(
-          arr(props.fileStructure)
+          fileTreeRows(arr(props.fileStructure))
             .map(
-              (entry) =>
-                `${entry.type === 'folder' ? 'dir ' : 'file'} ${text(entry.name)}`
+              (row) =>
+                `${'  '.repeat(row.level)}${row.name}${row.isFolder ? '/' : ''}`
             )
             .join('\n')
         ) + (text(props.caption) ? `\n\n_${text(props.caption)}_` : '')
@@ -190,8 +194,14 @@ function block(node: Node): string {
       return list(node, true);
     case 'table':
       return table(node);
-    case 'blockquote':
-      return indent(blocks(node.children ?? []), '> ');
+    case 'blockquote': {
+      // Tina's parser gives a blockquote inline children (text, links), not paragraphs.
+      const children = node.children ?? [];
+      const body = children.every((child) => INLINE.has(child.type))
+        ? inline(children)
+        : blocks(children);
+      return body ? indent(body, '> ') : '';
+    }
     case 'code_block':
       return fence(
         node.value ??
