@@ -7,13 +7,12 @@ import {
 import { codeFormat, codeParse } from '../admin-fields/code-format';
 import type { FieldComponent } from '../fields/types';
 
-/** A rich-text value holding one paragraph: the shape Tina needs for a rich-text `defaultItem`. */
-const richText = (text: string) => ({
+const emptyParagraph = {
   type: 'root',
-  children: [{ type: 'p', children: [{ type: 'text', text }] }],
-});
-
-const emptyParagraph = richText('Default Text. Edit me!');
+  children: [
+    { type: 'p', children: [{ type: 'text', text: 'Default Text. Edit me!' }] },
+  ],
+};
 
 // The image object's `width`/`height` are filled in by the image field.
 const imageUi = { component: ImageWithMetadataField };
@@ -85,9 +84,7 @@ const accordionBlock: Template = {
 const callout: Template = {
   name: 'Callout',
   label: 'Callout',
-  ui: {
-    defaultItem: { body: richText('This is a callout'), variant: 'warning' },
-  },
+  ui: { defaultItem: { body: 'This is a callout', variant: 'warning' } },
   fields: [
     { name: 'body', label: 'Body', type: 'rich-text', isBody: true },
     {

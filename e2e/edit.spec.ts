@@ -32,7 +32,7 @@ const zhNav =
 const enterEditMode = (page: Page) =>
   page.getByRole('button', { name: 'Enter Edit Mode' }).click();
 
-/** Opens a navigation form and its first page picker; returns the picker's groups, option paths and titles. */
+/** Opens a navigation form and its first page picker; returns the picker's groups and options. */
 const pickerOptions = async (page: Page, url: string) => {
   await page.goto(url);
   await enterEditMode(page);
@@ -41,13 +41,8 @@ const pickerOptions = async (page: Page, url: string) => {
   await page.getByText(/^🔗/).first().click();
   await page.locator('[role=combobox]').first().click();
   const groups = await page.locator('[cmdk-group-heading]').allTextContents();
-  const options = await page
-    .locator('[cmdk-item] [data-doc-path]')
-    .allTextContents();
-  const titles = await page
-    .locator('[cmdk-item] [data-doc-title]')
-    .allTextContents();
-  return { groups, options, titles };
+  const options = await page.locator('[cmdk-item]').allTextContents();
+  return { groups, options };
 };
 
 test('the zh navigation picker offers only zh docs', async ({ page }) => {
@@ -61,13 +56,10 @@ test('the zh navigation picker offers only zh docs', async ({ page }) => {
 
 test('the en navigation picker offers only en docs', async ({ page }) => {
   const errors = failOnErrors(page);
-  const { groups, options, titles } = await pickerOptions(page, enNav);
+  const { groups, options } = await pickerOptions(page, enNav);
   expect(groups).toEqual(['docs']);
   expect(options.length).toBeGreaterThan(0);
   for (const option of options) expect(option).toMatch(/^content\/docs\//);
-  // Each option leads with the page title, not its file path
-  expect(titles).toHaveLength(options.length);
-  expect(titles).toContain('Installation');
   expect(errors).toEqual([]);
 });
 
@@ -203,30 +195,6 @@ test('editing the navigation updates the header tabs and CTA in the preview', as
   await preview.locator('header [data-search-open]').click();
   await expect(preview.locator('[data-search-dialog]')).toBeVisible();
   expect(errors).toEqual([]);
-});
-
-test('a newly inserted Callout starts with body text', async ({ page }) => {
-  await page.goto('/admin/index.html#/collections/edit/docs/guides/search');
-  await maybeEnterEditMode(page);
-  const paragraph = page.getByText(
-    "Results are filtered to the page's locale."
-  );
-  await paragraph.click();
-  await page.keyboard.press('End');
-  await page.getByText('Embed', { exact: true }).first().click();
-  await page.getByText('Callout', { exact: true }).last().click();
-  const inserted = page
-    .locator('[contenteditable="true"]')
-    .first()
-    .getByText('Callout', { exact: true })
-    .last();
-  await inserted.click();
-  await expect(page.getByRole('combobox', { name: 'Variant' })).toHaveValue(
-    'warning'
-  );
-  await expect(page.locator('[contenteditable="true"]').first()).toHaveText(
-    'This is a callout'
-  );
 });
 
 test('mermaid diagrams survive a live edit', async ({ page }) => {
@@ -2673,9 +2641,7 @@ test.describe('colour scheme', () => {
             .getByRole('button', { name: /^Colour Scheme/ })
             .boundingBox()
         )?.y ?? -1;
-      // The Title label also holds its help text, so measure the input
-      const title =
-        (await page.locator('input[name="title"]').boundingBox())?.y ?? -1;
+      const title = await y('Title');
       expect(theme).toBeLessThan(group);
       expect(group).toBeLessThan(title);
 

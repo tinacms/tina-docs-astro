@@ -102,9 +102,7 @@ export const createDocsCollection = (
       name: 'alias',
       label: 'Alias',
       type: 'string',
-      // Tina renders descriptions as HTML, so the angle brackets are escaped.
-      description:
-        'Stable short link: /docs/r/&lt;alias&gt; redirects to this page.',
+      description: 'Stable short link: /docs/r/<alias> redirects to this page.',
       ui: {
         validate: (value: string | undefined) =>
           value && !SLUG_PATTERN.test(value)

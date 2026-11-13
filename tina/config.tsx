@@ -29,11 +29,9 @@ export default defineConfig({
   build: { outputFolder: 'admin', publicFolder: 'public' },
   media: {
     tina: { mediaRoot: 'uploads', publicFolder: 'public' },
-    // Same types as tina-docs. Tina 3.15 already accepts video and JSON by default;
+    // Same list as tina-docs. Tina 3.15 already accepts video and JSON by default;
     // setting this replaces that default, so PDF, text, Office and 3D uploads are refused.
-    // tina-docs also lists '.json', which is not a MIME type (the uploader warns and
-    // skips it); 'application/json' already covers .json files.
-    accept: ['image/*', 'video/*', 'application/json'],
+    accept: ['image/*', 'video/*', 'application/json', '.json'],
   },
   schema: {
     collections: [

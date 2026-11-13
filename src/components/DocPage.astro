@@ -11,7 +11,6 @@ import {
   getNav,
   getSettings,
   navOf,
-  siteMetaOf,
 } from '../lib/data';
 import { assertApiEmbeds } from '../lib/api-embeds';
 import { docWrapper } from '../lib/islands';
@@ -107,7 +106,6 @@ const lastEdited = doc.last_edited
   socialTitle={doc.seo?.title || doc.title}
   description={description}
   twitterSite={twitterSite}
-  siteMeta={siteMetaOf(settings.data.settings)}
   locale={locale}
   current={current}
   nav={nav}

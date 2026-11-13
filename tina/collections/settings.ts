@@ -2,10 +2,6 @@ import type { Collection } from 'tinacms';
 import { ThemeSelectorField } from '../admin-fields';
 import { redirectLabel } from '../admin-fields/redirect-label';
 import { themeValues } from '../admin-fields/themes';
-import {
-  redirectPathError,
-  redirectSourceError,
-} from '../../src/lib/redirect-rules';
 import { validateHexColor } from '../../src/lib/site-colors';
 
 /** A Tina colour picker (hex). Empty means "use the theme's colour". */
@@ -19,6 +15,9 @@ const colorField = (name: string, label: string) => ({
     validate: validateHexColor,
   },
 });
+
+const mustStartWithSlash = (value: string | undefined) =>
+  value?.startsWith('/') ? undefined : 'Path must start with /';
 
 export const settings: Collection = {
   name: 'settings',
@@ -48,13 +47,13 @@ export const settings: Collection = {
           name: 'source',
           label: 'Source',
           type: 'string',
-          ui: { validate: redirectSourceError },
+          ui: { validate: mustStartWithSlash },
         },
         {
           name: 'destination',
           label: 'Destination',
           type: 'string',
-          ui: { validate: redirectPathError },
+          ui: { validate: mustStartWithSlash },
         },
         { name: 'permanent', label: 'Permanent', type: 'boolean' },
       ],
@@ -102,71 +101,24 @@ export const settings: Collection = {
         colorField('leftSidebarBackground', 'Left sidebar background'),
       ],
     },
-    {
-      name: 'title',
-      label: 'Title',
-      type: 'string',
-      description:
-        'Site name: og:site_name, and the header text when there is no logo.',
-    },
-    {
-      name: 'description',
-      label: 'Description',
-      type: 'string',
-      description:
-        'Meta description for pages that have no description or text of their own.',
-    },
-    {
-      name: 'seoDefaultTitle',
-      label: 'SEO Default Title',
-      type: 'string',
-      description:
-        'Added after each page title in the browser tab: "Page | SEO Default Title".',
-    },
-    {
-      name: 'publisher',
-      label: 'Publisher',
-      type: 'string',
-      description: 'Written as the publisher meta tag on every page.',
-    },
-    {
-      name: 'applicationName',
-      label: 'Application Name',
-      type: 'string',
-      description: 'Written as the application-name meta tag on every page.',
-    },
-    {
-      name: 'siteUrl',
-      label: 'Site URL',
-      type: 'string',
-      description:
-        'Used for canonical, Open Graph and sitemap URLs when the SITE_URL environment variable is not set. Takes effect after the next build.',
-    },
-    {
-      name: 'keywords',
-      label: 'Keywords',
-      type: 'string',
-      description:
-        'Comma-separated. Written as the keywords meta tag on every page.',
-    },
-    {
-      name: 'defaultOGImage',
-      label: 'Default OG Image',
-      type: 'image',
-      description: 'Social preview image for pages that do not set their own.',
-    },
+    { name: 'title', label: 'Title', type: 'string' },
+    { name: 'description', label: 'Description', type: 'string' },
+    { name: 'seoDefaultTitle', label: 'SEO Default Title', type: 'string' },
+    { name: 'publisher', label: 'Publisher', type: 'string' },
+    { name: 'applicationName', label: 'Application Name', type: 'string' },
+    { name: 'siteUrl', label: 'Site URL', type: 'string' },
+    { name: 'keywords', label: 'Keywords', type: 'string' },
+    { name: 'docsHomepage', label: 'Docs Homepage', type: 'string' },
+    { name: 'defaultOGImage', label: 'Default OG Image', type: 'image' },
     {
       name: 'social',
       label: 'Social',
       type: 'object',
       fields: [
-        {
-          name: 'twitterHandle',
-          label: 'Twitter Handle',
-          type: 'string',
-          description:
-            'Your X (Twitter) handle, like @tinacms. Written as twitter:site.',
-        },
+        { name: 'twitterHandle', label: 'Twitter Handle', type: 'string' },
+        { name: 'twitter', label: 'Twitter', type: 'string' },
+        { name: 'github', label: 'GitHub', type: 'string' },
+        { name: 'forum', label: 'Forum', type: 'string' },
       ],
     },
   ],

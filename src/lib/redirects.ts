@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Locale, localeKeys, locales } from './locales';
-import { isLocalPath } from './redirect-rules';
 import { docUrl, isSafeSlug, slugOf } from './routes';
 
 export type Redirect = {
@@ -9,6 +8,11 @@ export type Redirect = {
   destination: string;
   status: 301 | 302;
 };
+
+export const isLocalPath = (value: string) =>
+  /^\/(?!\/)[^\s\\]*$/.test(value) &&
+  !/%(2e|2f|5c)/i.test(value) &&
+  value.split('/').every((part) => part !== '.' && part !== '..');
 
 const walk = (dir: string, base = ''): string[] =>
   readdirSync(join(dir, base), { withFileTypes: true }).flatMap((entry) =>

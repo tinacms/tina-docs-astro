@@ -2,13 +2,7 @@
 import ApiEndpoint from './api/ApiEndpoint.astro';
 import DocShell from './DocShell.astro';
 import CopyMenu from './layout/CopyMenu.astro';
-import {
-  getApiSchemas,
-  getNav,
-  getSettings,
-  navOf,
-  siteMetaOf,
-} from '../lib/data';
+import { getApiSchemas, getNav, getSettings, navOf } from '../lib/data';
 import { endpointTitle } from '../lib/api-schema';
 import type { EndpointPage } from '../lib/api-pages';
 import { navPages, navTree, trailOf } from '../lib/nav';
@@ -69,7 +63,6 @@ const toc = [
   socialTitle={heading}
   description={description || settings.data.settings.description || undefined}
   twitterSite={twitterSite}
-  siteMeta={siteMetaOf(settings.data.settings)}
   locale={locale}
   current={url}
   nav={nav}

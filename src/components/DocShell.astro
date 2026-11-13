@@ -2,7 +2,6 @@
 import Icon from './ui/Icon.astro';
 import Toc from './layout/Toc.astro';
 import Base from '../layouts/Base.astro';
-import type { SiteMeta } from '../lib/data';
 import type { ColorScheme } from '../lib/site-colors';
 import type { ApiSchema } from '../lib/api-schema';
 import type { Locale } from '../lib/locales';
@@ -21,7 +20,6 @@ interface Props {
   socialTitle: string;
   description?: string;
   twitterSite?: string;
-  siteMeta?: SiteMeta;
   locale: Locale;
   current: string;
   nav: NavData | null | undefined;

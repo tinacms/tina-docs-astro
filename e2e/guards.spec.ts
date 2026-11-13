@@ -12,7 +12,6 @@ import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
-import { docOption } from '../tina/admin-fields/doc-option';
 import {
   type VercelRoute,
   addNegotiationRoutes,
@@ -20,11 +19,7 @@ import {
   markdownAcceptPattern,
   negotiationRoutes,
 } from '../src/lib/negotiation';
-import {
-  isLocalPath,
-  redirectPathError,
-  redirectSourceError,
-} from '../src/lib/redirect-rules';
+import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
 import {
@@ -123,46 +118,6 @@ test.describe('build guards', () => {
     ]) {
       expect(isLocalPath(bad)).toBe(false);
     }
-  });
-
-  test('the settings form rejects the redirects the build rejects', () => {
-    expect(redirectPathError('/docs/a')).toBeUndefined();
-    for (const bad of [undefined, '', 'docs', '//host', '/a/../b', '/a b']) {
-      expect(redirectPathError(bad)).toBeTruthy();
-    }
-    const form = {
-      redirects: [{ source: '/old' }, { source: '/old' }, { source: '/new' }],
-    };
-    expect(redirectSourceError('/old', form)).toBe(
-      'Another redirect has this source'
-    );
-    expect(redirectSourceError('/new', form)).toBeUndefined();
-    expect(redirectSourceError('//host', form)).toBeTruthy();
-  });
-
-  test('a new Callout starts with rich-text body text, not a string', () => {
-    const callout = embedTemplates.find((t) => t.name === 'Callout');
-    const body = (callout?.ui?.defaultItem as { body?: unknown })?.body;
-    expect(body).toEqual({
-      type: 'root',
-      children: [
-        { type: 'p', children: [{ type: 'text', text: 'This is a callout' }] },
-      ],
-    });
-  });
-
-  test('the navigation page picker lists pages by title, with the path underneath', () => {
-    const html = renderToString(
-      docOption(
-        { title: 'Install' },
-        { path: 'content/docs/getting-started/installation.mdx' }
-      )
-    );
-    expect(html).toContain('Install');
-    expect(html).toContain('content/docs/getting-started/installation.mdx');
-    expect(renderToString(docOption({}, { path: 'a.mdx' }))).toBe(
-      '<span>a.mdx</span>'
-    );
   });
 
   test('every heading level becomes a Heading embed, with h2 and h3 in the contents', () => {
