@@ -118,7 +118,7 @@ const buttonClass = (variant?: string | null) =>
     </div>
   </div>
 </header>
-<div id="mobile-nav" hidden class="lg:hidden">
+<dialog id="mobile-nav" aria-label="Navigation" class="m-0 size-full max-h-none max-w-none bg-transparent p-0 text-neutral-text backdrop:bg-transparent lg:hidden">
   <div data-mobile-nav-close class="fixed inset-0 z-10 bg-[rgba(0,0,0,0.4)]"></div>
   <div class="fixed top-0 right-0 z-20 h-screen w-[75%] max-w-96 overflow-y-auto border-l border-neutral-border-subtle bg-neutral-background p-6 shadow-xl">
     <div class="mb-4 flex justify-end">
@@ -126,7 +126,7 @@ const buttonClass = (variant?: string | null) =>
     </div>
     {tabs.length > 1 && (
       <div class="relative mb-4 w-full" data-tab-picker>
-        <button type="button" data-tab-picker-toggle aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-neutral-border-subtle bg-neutral-background px-4 py-2 focus:outline-none">
+        <button type="button" data-tab-picker-toggle aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-neutral-border-subtle bg-neutral-background px-4 py-2">
           <span data-tab-picker-label>{tabs[active].title}</span>
           <Icon name="triangle-down" class="size-6 text-brand-secondary-contrast transition-transform duration-200" />
         </button>
@@ -151,7 +151,7 @@ const buttonClass = (variant?: string | null) =>
       </button>
     </div>
   </div>
-</div>
+</dialog>
 <dialog data-search-dialog class="m-auto mt-[12vh] w-full max-w-xl overflow-hidden rounded-xl border border-neutral-border/50 bg-neutral-background p-0 text-neutral-text shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-neutral-border-subtle/60" aria-label="Search documentation">
   <form method="dialog" class="flex items-center gap-3 border-b border-neutral-border/50 px-4 dark:border-neutral-border-subtle/60">
     <Icon name="search" class="h-5 w-5 shrink-0 text-brand-primary" />

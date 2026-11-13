@@ -41,31 +41,49 @@ themeSelect?.addEventListener('change', (event) => {
   } catch {}
 });
 
-const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
+// The mobile menu is a native modal <dialog>: showModal() makes the page behind
+// inert and traps focus, and Escape closes it. The page scroll is locked in CSS.
+const mobileNav = document.querySelector<HTMLDialogElement>('#mobile-nav');
 const mobileNavOpen = document.querySelector<HTMLElement>(
   '[data-mobile-nav-open]'
 );
-const setMobileNav = (open: boolean) => {
-  if (!mobileNav) return;
-  mobileNav.hidden = !open;
-  mobileNavOpen?.setAttribute('aria-expanded', String(open));
-};
-mobileNavOpen?.addEventListener('click', () => setMobileNav(true));
+mobileNavOpen?.addEventListener('click', () => {
+  mobileNav?.showModal();
+  mobileNavOpen.setAttribute('aria-expanded', 'true');
+});
+mobileNav?.addEventListener('close', () => {
+  mobileNavOpen?.setAttribute('aria-expanded', 'false');
+  mobileNavOpen?.focus();
+});
 for (const closer of document.querySelectorAll('[data-mobile-nav-close]')) {
-  closer.addEventListener('click', () => setMobileNav(false));
+  closer.addEventListener('click', () => mobileNav?.close());
 }
+// The menu is hidden from lg up, so don't leave an invisible modal open after a resize.
+matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
+  if (event.matches) mobileNav?.close();
+});
+
+/** Shows or hides a disclosure panel and keeps its toggle's aria-expanded in step. */
+const setDisclosure = (
+  toggle: HTMLElement | null | undefined,
+  panel: HTMLElement | null | undefined,
+  open: boolean
+) => {
+  if (!panel) return;
+  panel.hidden = !open;
+  toggle?.setAttribute('aria-expanded', String(open));
+};
 
 const picker = document.querySelector<HTMLElement>('[data-tab-picker]');
+const pickerToggle = picker?.querySelector<HTMLElement>(
+  '[data-tab-picker-toggle]'
+);
 const pickerList = picker?.querySelector<HTMLElement>('[data-tab-picker-list]');
-picker
-  ?.querySelector('[data-tab-picker-toggle]')
-  ?.addEventListener('click', () => {
-    if (!pickerList) return;
-    pickerList.hidden = !pickerList.hidden;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.toggle('rotate-180', !pickerList.hidden);
-  });
+const setPicker = (open: boolean) => {
+  setDisclosure(pickerToggle, pickerList, open);
+  pickerToggle?.querySelector('svg')?.classList.toggle('rotate-180', open);
+};
+pickerToggle?.addEventListener('click', () => setPicker(!!pickerList?.hidden));
 for (const option of picker?.querySelectorAll<HTMLElement>(
   '[data-tab-option]'
 ) ?? []) {
@@ -78,25 +96,35 @@ for (const option of picker?.querySelectorAll<HTMLElement>(
     }
     const label = picker?.querySelector('[data-tab-picker-label]');
     if (label) label.textContent = option.textContent;
-    if (pickerList) pickerList.hidden = true;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.remove('rotate-180');
+    setPicker(false);
+    pickerToggle?.focus();
   });
 }
 
 const kebab = document.querySelector<HTMLElement>('[data-kebab]');
+const kebabToggle = kebab?.querySelector<HTMLElement>('[data-kebab-toggle]');
 const kebabPanel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
-kebab?.querySelector('[data-kebab-toggle]')?.addEventListener('click', () => {
-  if (kebabPanel) kebabPanel.hidden = !kebabPanel.hidden;
-});
+const setKebab = (open: boolean) =>
+  setDisclosure(kebabToggle, kebabPanel, open);
+kebabToggle?.addEventListener('click', () => setKebab(!!kebabPanel?.hidden));
 document.addEventListener('mousedown', (event) => {
   const target = event.target as Node;
-  if (kebabPanel && !kebab?.contains(target)) kebabPanel.hidden = true;
-  if (pickerList && !picker?.contains(target)) pickerList.hidden = true;
+  if (kebabPanel && !kebabPanel.hidden && !kebab?.contains(target))
+    setKebab(false);
+  if (pickerList && !pickerList.hidden && !picker?.contains(target))
+    setPicker(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') setMobileNav(false);
+  if (event.key !== 'Escape') return;
+  if (pickerList && !pickerList.hidden) {
+    // Cancelling the keydown keeps the mobile menu dialog open; only the picker closes.
+    event.preventDefault();
+    setPicker(false);
+    pickerToggle?.focus();
+  } else if (kebabPanel && !kebabPanel.hidden) {
+    setKebab(false);
+    kebabToggle?.focus();
+  }
 });
 
 const searchHint = document.querySelector('[data-search-hint]');
