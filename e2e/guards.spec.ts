@@ -101,6 +101,23 @@ test.describe('build guards', () => {
     expect(toc.map((entry) => entry.id)).toEqual(['a', 'a-1', 'a-1-1']);
   });
 
+  test('heading ids never take an id the layout uses', () => {
+    const { toc } = prepareBody(
+      {
+        children: ['Content', 'Mobile Nav', 'Theme name', 'Install'].map(
+          (text) => heading(text)
+        ),
+      },
+      components
+    );
+    expect(toc.map((entry) => entry.id)).toEqual([
+      'content-1',
+      'mobile-nav-1',
+      'theme-name-1',
+      'install',
+    ]);
+  });
+
   test('redirect paths must be plain local paths', () => {
     for (const ok of ['/docs', '/docs/a-b', '/']) {
       expect(isLocalPath(ok)).toBe(true);
