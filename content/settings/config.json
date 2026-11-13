@@ -17,10 +17,6 @@
   "publisher": "TinaCMS",
   "applicationName": "Tina Docs Astro",
   "siteUrl": "http://localhost:4321",
-  "docsHomepage": "/docs",
-  "social": {
-    "github": "https://github.com/tinacms/tinacms"
-  },
   "selectedTheme": "default",
   "defaultOGImage": "/og/tina-og.png"
 }

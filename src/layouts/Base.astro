@@ -7,6 +7,7 @@ import ThemeSelector from '../components/layout/ThemeSelector.astro';
 import { navWrapper } from '../lib/islands';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
+import type { SiteMeta } from '../lib/data';
 import type { NavData } from '../lib/nav';
 import { type ColorScheme, siteColorsCss } from '../lib/site-colors';
 import '../styles/global.css';
@@ -31,6 +32,8 @@ interface Props {
   socialTitle?: string;
   /** Twitter handle including the leading `@`. */
   twitterSite?: string;
+  /** Settings publisher, application name and keywords. */
+  siteMeta?: SiteMeta;
 }
 
 const {
@@ -50,6 +53,7 @@ const {
   siteUrl = '',
   socialTitle = title,
   twitterSite,
+  siteMeta = {},
 } = Astro.props;
 const colorsCss = siteColorsCss(colorScheme);
 const ogSrc = sanitizeImageSrc(ogImage);
@@ -67,6 +71,9 @@ const pageUrl =
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {siteMeta.applicationName && <meta name="application-name" content={siteMeta.applicationName} />}
+    {siteMeta.publisher && <meta name="publisher" content={siteMeta.publisher} />}
+    {siteMeta.keywords && <meta name="keywords" content={siteMeta.keywords} />}
     <meta property="og:title" content={socialTitle} />
     {description && <meta property="og:description" content={description} />}
     {pageUrl && <meta property="og:url" content={pageUrl} />}
