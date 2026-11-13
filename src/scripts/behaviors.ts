@@ -158,7 +158,9 @@ input?.addEventListener('input', async () => {
     for (const item of items) {
       const li = document.createElement('li');
       const link = document.createElement('a');
-      link.href = item.url;
+      // Pagefind indexes `<path>/index.html` as `<path>/`; docs URLs have no
+      // trailing slash (`trailingSlash: 'never'`), so link to that form.
+      link.href = item.url.replace(/(.)\/$/, '$1');
       link.className =
         'group block rounded-lg p-3 transition-colors hover:bg-neutral-background-secondary';
       const title = document.createElement('strong');
