@@ -1,3 +1,5 @@
+import { layoutIds } from '../lib/layout-ids';
+
 type PagefindResult = {
   url: string;
   meta: { title?: string };
@@ -41,7 +43,7 @@ themeSelect?.addEventListener('change', (event) => {
   } catch {}
 });
 
-const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
+const mobileNav = document.getElementById(layoutIds.mobileNav);
 const mobileNavOpen = document.querySelector<HTMLElement>(
   '[data-mobile-nav-open]'
 );

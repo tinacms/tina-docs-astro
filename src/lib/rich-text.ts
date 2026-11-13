@@ -2,6 +2,7 @@ import type {
   CustomComponentsMap,
   TinaRichTextNode,
 } from '@tinacms/astro/types';
+import { layoutIds } from './layout-ids';
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type Toc = { id: string; text: string; level: 2 | 3 }[];
@@ -46,7 +47,9 @@ export function prepareBody(
   content: unknown,
   components: CustomComponentsMap
 ): { body: TinaRichTextNode[]; toc: Toc } {
-  const used = new Set<string>();
+  // Layout ids are taken from the start, so a heading such as "Content" gets
+  // `content-1` and never shadows the skip link target.
+  const used = new Set<string>(Object.values(layoutIds));
   const toc: Toc = [];
 
   const walk = (nodes: AnyNode[]): AnyNode[] =>
@@ -75,7 +78,7 @@ export function prepareBody(
           {
             type: 'mdxJsxFlowElement',
             name: 'Heading',
-            props: { level, id, content: node.children },
+            props: { level, id, text, content: node.children },
             children: [],
           },
         ];

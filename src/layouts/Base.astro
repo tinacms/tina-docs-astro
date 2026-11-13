@@ -5,6 +5,7 @@ import Header from '../components/layout/Header.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import ThemeSelector from '../components/layout/ThemeSelector.astro';
 import { navWrapper } from '../lib/islands';
+import { layoutIds } from '../lib/layout-ids';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
 import type { NavData } from '../lib/nav';
@@ -98,7 +99,7 @@ const pageUrl =
     </script>
   </head>
   <body class="font-body">
-    <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">Skip to content</a>
+    <a href={`#${layoutIds.content}`} class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">Skip to content</a>
     <div class="flex min-h-screen flex-col bg-background-color">
       <div class="flex flex-1 flex-col items-center">
         <div class="relative flex w-full flex-col pb-2">
@@ -109,7 +110,7 @@ const pageUrl =
                 <Sidebar nav={nav} schemas={schemas} locale={locale} current={current} />
               </TinaIsland>
             </aside>
-            <main id="content" class="min-w-0 flex-1" data-pagefind-body>
+            <main id={layoutIds.content} class="min-w-0 flex-1" data-pagefind-body>
               <slot />
             </main>
           </div>
