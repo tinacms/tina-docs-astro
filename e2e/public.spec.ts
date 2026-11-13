@@ -336,6 +336,82 @@ test('accordion, tabs and search dialog work by keyboard', async ({ page }) => {
   await expect(page.getByLabel('Search query')).toBeHidden();
 });
 
+test('the mobile menu is a modal: page stays put and Escape returns focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/docs/guides/embeds');
+  const open = page.getByRole('button', { name: 'Open navigation' });
+  await open.click();
+  const menu = page.getByRole('dialog', { name: 'Navigation' });
+  await expect(menu).toBeVisible();
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+
+  await page.mouse.move(40, 600);
+  await page.mouse.wheel(0, 800);
+  // Give a scroll that shouldn't happen time to land.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  await page.keyboard.press('Tab');
+  await expect(menu.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the kebab menu and tab picker report aria-expanded and close on Escape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/docs/guides/embeds');
+  const kebab = page.getByRole('button', { name: 'More links' });
+  await kebab.click();
+  await expect(kebab).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-kebab-panel]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-kebab-panel]')).toBeHidden();
+  await expect(kebab).toHaveAttribute('aria-expanded', 'false');
+  await expect(kebab).toBeFocused();
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const picker = page.locator('[data-tab-picker-toggle]');
+  await picker.click();
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-tab-picker-list]')).toBeVisible();
+  // Escape closes the picker first and leaves the menu open.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-tab-picker-list]')).toBeHidden();
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  await expect(picker).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+});
+
+test('image links and type definitions pass axe, light and dark', async ({
+  page,
+}) => {
+  for (const dark of [false, true]) {
+    // Load each scheme fresh: toggling the class live starts colour
+    // transitions that axe can sample half way through.
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await page.goto('/docs/guides/embeds');
+    await expect(page.locator('html')).toHaveClass(
+      dark ? /\bdark\b/ : /^(?!.*\bdark\b)/
+    );
+    await expect(
+      page.getByRole('link', { name: 'Open image: No alt text' })
+    ).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .include('main a.card-link')
+      .include('main dl')
+      .analyze();
+    expect(
+      results.violations.map((v) => `${dark ? 'dark' : 'light'} ${v.id}`)
+    ).toEqual([]);
+  }
+});
+
 test('a docs page has no serious accessibility violations', async ({
   page,
 }) => {
