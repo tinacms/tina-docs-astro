@@ -1,4 +1,5 @@
 import type { Collection, Template } from 'tinacms';
+import { docOption } from '../admin-fields/doc-option';
 import type { FieldComponent } from '../fields/types';
 
 const itemTemplate = (docsCollection: string): Template => ({
@@ -18,6 +19,7 @@ const itemTemplate = (docsCollection: string): Template => ({
       label: 'Page',
       type: 'reference',
       collections: [docsCollection],
+      ui: { optionComponent: docOption },
     },
   ],
 });

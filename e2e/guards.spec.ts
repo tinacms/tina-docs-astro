@@ -12,6 +12,7 @@ import { docToMarkdown } from '../src/lib/markdown';
 import { fileTreeRows } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
+import { docOption } from '../tina/admin-fields/doc-option';
 import {
   type VercelRoute,
   addNegotiationRoutes,
@@ -137,6 +138,31 @@ test.describe('build guards', () => {
     );
     expect(redirectSourceError('/new', form)).toBeUndefined();
     expect(redirectSourceError('//host', form)).toBeTruthy();
+  });
+
+  test('a new Callout starts with rich-text body text, not a string', () => {
+    const callout = embedTemplates.find((t) => t.name === 'Callout');
+    const body = (callout?.ui?.defaultItem as { body?: unknown })?.body;
+    expect(body).toEqual({
+      type: 'root',
+      children: [
+        { type: 'p', children: [{ type: 'text', text: 'This is a callout' }] },
+      ],
+    });
+  });
+
+  test('the navigation page picker lists pages by title, with the path underneath', () => {
+    const html = renderToString(
+      docOption(
+        { title: 'Install' },
+        { path: 'content/docs/getting-started/installation.mdx' }
+      )
+    );
+    expect(html).toContain('Install');
+    expect(html).toContain('content/docs/getting-started/installation.mdx');
+    expect(renderToString(docOption({}, { path: 'a.mdx' }))).toBe(
+      '<span>a.mdx</span>'
+    );
   });
 
   test('every heading level becomes a Heading embed, with h2 and h3 in the contents', () => {
