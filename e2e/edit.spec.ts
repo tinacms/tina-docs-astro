@@ -169,6 +169,24 @@ test('mermaid diagrams survive a live edit', async ({ page }) => {
   );
 });
 
+test('a page without previous or next opens with nothing to save', async ({
+  page,
+}) => {
+  await page.goto('/admin/index.html#/~/docs/guides/search');
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const title = page.locator('input[name="title"]');
+  await expect(async () => {
+    await preview.locator('h1[data-tina-field]').click();
+    await expect(title).toBeFocused({ timeout: 2000 });
+  }).toPass();
+  // The reference pickers are what used to mark the form as changed
+  await expect(page.getByText('Previous page')).toBeVisible();
+  await expect(page.getByRole('combobox')).toHaveCount(2);
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
 test('click-to-edit selects fields and typing updates the preview', async ({
   page,
   context,
