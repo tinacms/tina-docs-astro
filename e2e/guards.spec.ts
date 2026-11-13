@@ -22,6 +22,7 @@ import {
 import { isLocalPath } from '../src/lib/redirects';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
+import { robotsTxt, siteUrlWarning } from '../src/lib/site-url';
 import {
   createLastUpdated,
   historyTitle,
@@ -716,5 +717,21 @@ test.describe('site colours', () => {
     const { css: out } = css({ siteColors: { primaryStart: '#7C3AED' } });
     expect(out).toContain('--brand-primary-gradient-start:#7C3AED');
     expect(out).toContain('--brand-primary-gradient-end:#7C3AED');
+  });
+});
+
+test.describe('site URL', () => {
+  test('a missing or local site URL warns at build, a real one does not', () => {
+    expect(siteUrlWarning(undefined)).toMatch(/No site URL is set/);
+    expect(siteUrlWarning('http://localhost:4321')).toMatch(/localhost:4321/);
+    expect(siteUrlWarning('http://127.0.0.1:8080')).toMatch(/SITE_URL/);
+    expect(siteUrlWarning('https://docs.example.com')).toBeUndefined();
+  });
+
+  test('robots.txt points at the sitemap, or leaves the line out with no site', () => {
+    expect(robotsTxt(new URL('https://docs.example.com'))).toBe(
+      'User-agent: *\nAllow: /\n\nSitemap: https://docs.example.com/sitemap-index.xml\n'
+    );
+    expect(robotsTxt(undefined)).toBe('User-agent: *\nAllow: /\n');
   });
 });

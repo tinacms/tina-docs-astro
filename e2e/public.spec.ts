@@ -222,6 +222,11 @@ test('search finds a known phrase in the current locale only', async ({
   await expect(page.locator('[data-search-results] a').first()).toContainText(
     'Search'
   );
+  // Result links use the canonical form, with no trailing slash.
+  await expect(page.locator('[data-search-results] a').first()).toHaveAttribute(
+    'href',
+    '/docs/guides/search'
+  );
   await page.goto('/docs/zh');
   await page.getByRole('button', { name: /search/i }).click();
   await page.getByLabel('Search query').fill('quokka harbour lantern');
@@ -233,13 +238,58 @@ test('search finds a known phrase in the current locale only', async ({
 test('locale pages declare lang, hreflang and canonical', async ({ page }) => {
   await page.goto('/docs/zh/guides/embeds');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
-  await expect(
-    page.locator('link[rel="alternate"][hreflang="en"]')
-  ).toHaveAttribute('href', '/docs/guides/embeds');
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    /\/docs\/zh\/guides\/embeds$/
-  );
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute('href');
+  expect(canonical).toMatch(/^https?:\/\/[^/]+\/docs\/zh\/guides\/embeds$/);
+  const origin = new URL(canonical ?? '').origin;
+  const hreflang = (lang: string) =>
+    page
+      .locator(`link[rel="alternate"][hreflang="${lang}"]`)
+      .getAttribute('href');
+  // Absolute, on the canonical's origin, with x-default on the English page.
+  expect(await hreflang('zh')).toBe(canonical);
+  expect(await hreflang('en')).toBe(`${origin}/docs/guides/embeds`);
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+  await page.goto('/docs/guides/embeds');
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+});
+
+test('canonical URLs, sitemap and links agree on no trailing slash', async ({
+  page,
+  request,
+}) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  expect(locs.length).toBeGreaterThan(0);
+  for (const loc of locs) expect(loc).not.toMatch(/\/$/);
+  const docsLocs = locs.filter((loc) => new URL(loc).pathname !== '/');
+  for (const loc of docsLocs) {
+    const { pathname } = new URL(loc);
+    const response = await request.get(pathname, { maxRedirects: 0 });
+    expect(response.status(), pathname).toBe(200);
+    const canonical = (await response.text()).match(
+      /<link rel="canonical" href="([^"]*)"/
+    )?.[1];
+    // The fixture page with its own canonicalUrl is the only exception.
+    if (pathname !== '/docs/guides/search')
+      expect(canonical, pathname).toBe(loc);
+  }
+  // Nav and previous/next links use the same form.
+  await page.goto('/docs/guides/embeds');
+  const hrefs = await page
+    .locator('nav a[href^="/docs"], a[rel="prev"], a[rel="next"]')
+    .evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const href of hrefs) expect(href).not.toMatch(/\/$/);
+  // The served URL is the one without a slash; the slash form redirects to it.
+  const direct = await request.get('/docs/guides/embeds', { maxRedirects: 0 });
+  expect(direct.status()).toBe(200);
+  const slashed = await request.get('/docs/guides/embeds/', {
+    maxRedirects: 0,
+  });
+  expect(slashed.status()).toBe(301);
+  expect(slashed.headers().location).toBe('/docs/guides/embeds');
 });
 
 test('missing translation and unknown alias return 404', async ({
