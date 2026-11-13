@@ -312,6 +312,51 @@ test('headings get unique ids, including non-Latin ones', async ({ page }) => {
   expect(ids).toEqual(['中文标题', '中文标题-1']);
 });
 
+/** Resolves once the page has stopped scrolling for a moment. */
+const scrollSettled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = -1;
+        const check = () => {
+          if (window.scrollY === last) return resolve();
+          last = window.scrollY;
+          setTimeout(check, 300);
+        };
+        check();
+      })
+  );
+
+// The page ends with two short sections, so neither heading can scroll to the top.
+test('a clicked table of contents item stays active after its scroll', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/editing-content');
+  const toc = page.locator('[data-toc]');
+  await toc.locator('a[href="#rebuild-after-saving"]').click();
+  await scrollSettled(page);
+  await expect(toc.locator('.toc-item[data-active]')).toHaveAttribute(
+    'data-toc-id',
+    'rebuild-after-saving'
+  );
+});
+
+test('the last table of contents item is active at the bottom of the page', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/editing-content');
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant',
+    })
+  );
+  await scrollSettled(page);
+  await expect(
+    page.locator('[data-toc] .toc-item[data-active]')
+  ).toHaveAttribute('data-toc-id', 'rebuild-after-saving-1');
+});
+
 test('accordion, tabs and search dialog work by keyboard', async ({ page }) => {
   await page.goto('/docs/guides/embeds');
   const summary = page.locator('details.accordion summary').first();

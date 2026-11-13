@@ -189,21 +189,79 @@ if (tocItems.length) {
     for (const other of tocItems) other.removeAttribute('data-active');
     item?.setAttribute('data-active', '');
   };
-  const headings = [...byId.keys()].flatMap((id) => {
-    const heading = document.getElementById(id);
-    return heading ? [heading] : [];
-  });
+  const findHeadings = () =>
+    [...byId.keys()].flatMap((id) => {
+      const heading = document.getElementById(id);
+      return heading ? [heading] : [];
+    });
+  let headings = findHeadings();
+  // The current section is the last heading above a line just under where a
+  // TOC jump lands it (scroll-mt-4), like Starlight's reading band. At the
+  // bottom of the page the last item wins, since a short final section never
+  // reaches the line. A TOC link (or a #hash on load) pins its item until the
+  // user scrolls again, for short sections near the end.
+  const line = 80;
+  let pinned: HTMLElement | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = undefined;
+    }, 150);
+  };
+  const pin = (item: HTMLElement | undefined) => {
+    if (!item) return;
+    pinned = item;
+    settle();
+    activate(item);
+  };
   const update = () => {
+    if (pinned) return activate(pinned);
+    const atBottom =
+      window.scrollY > 0 &&
+      window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 1;
     let current: HTMLElement | undefined = top;
-    for (const heading of headings) {
-      if (heading.getBoundingClientRect().top <= window.innerHeight * 0.3) {
-        current = byId.get(heading.id);
+    if (atBottom && headings.length) {
+      current = byId.get(headings[headings.length - 1].id);
+    } else {
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= line) {
+          current = byId.get(heading.id);
+        }
       }
     }
     activate(current);
   };
-  document.addEventListener('scroll', update, { passive: true });
+  document.addEventListener(
+    'scroll',
+    () => {
+      // Scroll events while a pinned jump is still moving keep the pin.
+      if (settling) settle();
+      else pinned = undefined;
+      update();
+    },
+    { passive: true }
+  );
+  document.querySelector('[data-toc]')?.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement).closest('a');
+    if (link) pin(link.closest<HTMLElement>('.toc-item') ?? undefined);
+  });
+  try {
+    pin(byId.get(decodeURIComponent(location.hash.slice(1))));
+  } catch {
+    // A malformed #hash just leaves nothing pinned.
+  }
   update();
+
+  // The Tina bridge swaps the doc island's HTML with no event, so look the
+  // headings up again whenever the page changes inside the admin iframe.
+  if (window.self !== window.top) {
+    new MutationObserver(() => {
+      headings = findHeadings();
+      update();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 }
 
 const selectTab = (tab: HTMLElement, focus = false) => {
