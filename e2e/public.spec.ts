@@ -359,6 +359,22 @@ test('theme is set before first paint', async ({ browser }) => {
   await context.close();
 });
 
+test('the header theme toggle flips the theme and remembers it', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  const isDark = () =>
+    page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const dark = await isDark();
+  const toggle = page.locator('header [data-theme-toggle]');
+  await toggle.click();
+  await expect.poll(isDark).toBe(!dark);
+  await page.reload();
+  expect(await isDark()).toBe(!dark);
+  await toggle.click();
+  await expect.poll(isDark).toBe(dark);
+});
+
 test('a folder index page and its nested sidebar link resolve', async ({
   page,
   request,

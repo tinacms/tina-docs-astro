@@ -32,6 +32,21 @@ const zhNav =
 const enterEditMode = (page: Page) =>
   page.getByRole('button', { name: 'Enter Edit Mode' }).click();
 
+/** From a docs page in the editor, opens the nav form and types a new title for the first tab. */
+const editFirstTabTitle = async (page: Page, title: string) => {
+  const tabTitle = page.locator('input[name="tabs.0.title"]');
+  await expect(async () => {
+    await page.getByText('Referenced Files').click({ timeout: 2000 });
+    await page.getByText('docs-navigation-bar').click({ timeout: 2000 });
+    await page
+      .getByText('Docs Tab', { exact: true })
+      .first()
+      .click({ timeout: 2000 });
+    await expect(tabTitle).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await tabTitle.fill(title);
+};
+
 /** Opens a navigation form and its first page picker; returns the picker's groups and options. */
 const pickerOptions = async (page: Page, url: string) => {
   await page.goto(url);
@@ -170,17 +185,7 @@ test('editing the navigation updates the header tabs and CTA in the preview', as
   const tabs = preview.locator('header nav[aria-label="Sections"] a');
   await expect(tabs.first()).toHaveText('Docs', { timeout: 30000 });
 
-  const tabTitle = page.locator('input[name="tabs.0.title"]');
-  await expect(async () => {
-    await page.getByText('Referenced Files').click({ timeout: 2000 });
-    await page.getByText('docs-navigation-bar').click({ timeout: 2000 });
-    await page
-      .getByText('Docs Tab', { exact: true })
-      .first()
-      .click({ timeout: 2000 });
-    await expect(tabTitle).toBeVisible({ timeout: 2000 });
-  }).toPass();
-  await tabTitle.fill('Edited Tab');
+  await editFirstTabTitle(page, 'Edited Tab');
   await expect(tabs.first()).toHaveText('Edited Tab');
 
   await page.getByRole('button', { name: 'docs-navigation-bar' }).click();
@@ -194,6 +199,76 @@ test('editing the navigation updates the header tabs and CTA in the preview', as
   // The header controls still work once the island HTML has been replaced
   await preview.locator('header [data-search-open]').click();
   await expect(preview.locator('[data-search-dialog]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('every header control still works after a live edit swaps the header', async ({
+  page,
+}) => {
+  const errors = failOnErrors(page);
+  // Wide enough for the desktop header: tabs, theme toggle, search hint
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await enterEditMode(page);
+  const preview = page.frameLocator('#tina-iframe');
+  const header = preview.locator('header');
+  await expect(
+    header.locator('nav[aria-label="Sections"] a').first()
+  ).toHaveText('Docs', { timeout: 30000 });
+  await editFirstTabTitle(page, 'Swapped Tab');
+  await expect(
+    header.locator('nav[aria-label="Sections"] a').first()
+  ).toHaveText('Swapped Tab');
+
+  // Theme toggle flips the theme, both ways
+  const isDark = () =>
+    preview.locator('html').evaluate((el) => el.classList.contains('dark'));
+  const dark = await isDark();
+  const toggle = header.locator('[data-theme-toggle]');
+  await toggle.click();
+  await expect.poll(isDark).toBe(!dark);
+  await toggle.click();
+  await expect.poll(isDark).toBe(dark);
+
+  // The shortcut hint is relabelled for this (non-Apple) browser after the swap
+  await expect(header.locator('[data-search-hint]')).toHaveText('Ctrl + K');
+
+  // Search opens and closes
+  const dialog = preview.locator('[data-search-dialog]');
+  await header.locator('[data-search-open]').click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Narrow enough that the preview shows the mobile header (below lg)
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Kebab opens, and closes on a click outside it
+  const kebabPanel = header.locator('[data-kebab-panel]');
+  await header.locator('[data-kebab-toggle]').click();
+  await expect(kebabPanel).toBeVisible();
+  await preview.locator('main').click({ position: { x: 5, y: 5 } });
+  await expect(kebabPanel).toBeHidden();
+
+  // Mobile menu opens; the tab picker switches tabs and closes; the menu closes
+  // The menu's own box has no size (its panel is fixed), so check what it shows
+  const mobileNav = preview.locator('#mobile-nav');
+  const closeMenu = mobileNav.getByRole('button', { name: 'Close navigation' });
+  await header.locator('[data-mobile-nav-open]').click();
+  await expect(closeMenu).toBeVisible();
+  const pickerLabel = mobileNav.locator('[data-tab-picker-label]');
+  const pickerList = mobileNav.locator('[data-tab-picker-list]');
+  await expect(pickerLabel).toHaveText('Template');
+  await mobileNav.locator('[data-tab-picker-toggle]').click();
+  await expect(pickerList).toBeVisible();
+  await pickerList.locator('[data-tab-option="0"]').click();
+  await expect(pickerList).toBeHidden();
+  await expect(pickerLabel).toHaveText('Swapped Tab');
+  await expect(mobileNav.locator('[data-tab-nav="0"]')).toBeVisible();
+  await expect(mobileNav.locator('[data-tab-nav="1"]')).toBeHidden();
+  await closeMenu.click();
+  await expect(closeMenu).toBeHidden();
+  await expect(mobileNav.locator('[data-tab-nav="0"]')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
