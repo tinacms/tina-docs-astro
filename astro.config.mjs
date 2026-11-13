@@ -71,10 +71,6 @@ const markdownNegotiation = () => ({
 
 export default defineConfig({
   site,
-  // Docs URLs have no trailing slash (canonical, sitemap, hreflang, nav,
-  // redirects). Pages still build to `<path>/index.html`, which the Node and
-  // Vercel adapters serve at `<path>`; `<path>/` redirects there.
-  trailingSlash: 'never',
   output: 'static',
   devToolbar: { enabled: false },
   adapter: onVercel ? vercel() : node({ mode: 'standalone' }),
@@ -82,7 +78,11 @@ export default defineConfig({
   integrations: [
     siteUrlCheck(),
     tina(),
-    sitemap(),
+    // Pages build to `<path>/index.html`, which the sitemap lists as `<path>/`;
+    // canonical, hreflang and nav links use `<path>`, so list that form.
+    sitemap({
+      serialize: (item) => ({ ...item, url: item.url.replace(/(.)\/$/, '$1') }),
+    }),
     redirectRules(),
     ...(onVercel ? [markdownNegotiation()] : []),
   ],
