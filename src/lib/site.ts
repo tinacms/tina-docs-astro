@@ -6,9 +6,13 @@ import { docUrl, slugOf } from './routes';
 
 let cached: Promise<Record<Locale, string[]>> | undefined;
 
-/** Doc relative paths per locale, listed once per build. */
+/**
+ * Doc relative paths per locale. Listed once per build; in dev, on every call,
+ * so created, renamed and moved docs show up without a restart.
+ */
 export const docPathsByLocale = () => {
-  cached ??= Promise.all(localeKeys.map((key) => listDocPaths(key))).then(
+  if (cached && import.meta.env.PROD) return cached;
+  cached = Promise.all(localeKeys.map((key) => listDocPaths(key))).then(
     (lists) =>
       Object.fromEntries(localeKeys.map((key, i) => [key, lists[i]])) as Record<
         Locale,

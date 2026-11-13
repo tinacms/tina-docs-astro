@@ -1,4 +1,10 @@
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -831,6 +837,56 @@ test.describe('apiReference embed', () => {
       }
     );
   });
+});
+
+// --- Doc paths in dev -------------------------------------------------------
+
+// Only the nav check: with E2E_CONTENT_ROOT, @tinacms/astro watches the repo's
+// content folder, not the fixture's, so Astro's route cache is not cleared for
+// a new or renamed fixture file and its own URL can't be checked here.
+test('renaming a nav-linked doc keeps pages rendering without a restart', async ({
+  request,
+}) => {
+  const doc = content('docs/guides/locales.mdx');
+  const renamed = content('docs/guides/locales-renamed.mdx');
+  const navFile = content('navigation-bar/docs-navigation-bar.json');
+  const docText = readFileSync(doc, 'utf8');
+  const navText = readFileSync(navFile, 'utf8');
+  const [docBefore, navBefore] = [
+    await indexedValues(doc),
+    await indexedValues(navFile),
+  ];
+  const get = (url: string) => request.get(url, { timeout: 10000 });
+  // Lists every doc path once, which a process-wide cache would keep.
+  expect((await get('/docs/guides/deploying')).status()).toBe(200);
+
+  let failed = true;
+  try {
+    // A rename in the admin moves the file and updates the nav reference.
+    renameSync(doc, renamed);
+    writeFileSync(
+      navFile,
+      navText.replace('guides/locales.mdx', 'guides/locales-renamed.mdx')
+    );
+    await untilShown(
+      () => {
+        nudge(renamed);
+        nudge(navFile);
+      },
+      async () => {
+        const page = await get('/docs/guides/deploying');
+        const html = await page.text();
+        expect(html).not.toContain('Navigation points to a missing page');
+        expect(html).toContain('href="/docs/guides/locales-renamed"');
+        expect(page.status()).toBe(200);
+      }
+    );
+    failed = false;
+  } finally {
+    rmSync(renamed, { force: true });
+    await putBack(doc, docText, docBefore, failed);
+    await putBack(navFile, navText, navBefore, failed);
+  }
 });
 
 // --- Picker states ----------------------------------------------------------
