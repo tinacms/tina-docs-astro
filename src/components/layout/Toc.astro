@@ -8,7 +8,7 @@ interface Props {
 const { toc } = Astro.props;
 ---
 {toc.length > 0 && (
-  <div class="mb-[-0.375rem] flex-auto whitespace-normal break-words pt-6 leading-5" data-toc>
+  <nav aria-label="On this page" class="mb-[-0.375rem] flex-auto whitespace-normal break-words pt-6 leading-5" data-toc>
     <div class="toc-mask max-h-[70vh] py-2 2xl:max-h-[75vh]">
       <div class="toc-item group flex gap-2 font-light" data-active data-toc-top>
         <div class="border-r border-neutral-border-subtle group-hover:border-neutral-border group-data-[active]:border-[color:var(--toc-active,var(--brand-primary))]"></div>
@@ -21,5 +21,5 @@ const { toc } = Astro.props;
         </div>
       ))}
     </div>
-  </div>
+  </nav>
 )}
