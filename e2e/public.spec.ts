@@ -230,6 +230,46 @@ test('search finds a known phrase in the current locale only', async ({
   );
 });
 
+test('search skips page chrome and the 404 page', async ({ page }) => {
+  await page.goto('/docs');
+  const pages = await page.evaluate(async () => {
+    const pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+    const { results } = await pagefind.search(null);
+    return Promise.all(
+      results.map(async (result: { data: () => Promise<unknown> }) => {
+        const { url, content } = (await result.data()) as {
+          url: string;
+          content: string;
+        };
+        return { url, content };
+      })
+    );
+  });
+  expect(pages.length).toBeGreaterThan(5);
+  expect(pages.map((p) => p.url)).not.toContainEqual(
+    expect.stringContaining('404')
+  );
+  // The Copy menu is on every docs page but isn't content.
+  for (const { url, content } of pages) {
+    expect(content, url).not.toContain('Open in ChatGPT');
+    expect(content, url).not.toContain('Copy page as Markdown');
+  }
+});
+
+test('a search result opens at the matching section', async ({ page }) => {
+  await page.goto('/docs');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('results are filtered');
+  const result = page.locator('[data-search-results] a').first();
+  await expect(result).toHaveAttribute(
+    'href',
+    '/docs/guides/search/#per-locale'
+  );
+  await result.click();
+  await expect(page).toHaveURL(/\/docs\/guides\/search\/?#per-locale$/);
+  await expect(page.locator('#per-locale')).toBeInViewport();
+});
+
 test('locale pages declare lang, hreflang and canonical', async ({ page }) => {
   await page.goto('/docs/zh/guides/embeds');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
