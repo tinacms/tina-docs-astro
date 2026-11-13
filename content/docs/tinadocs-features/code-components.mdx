@@ -10,7 +10,7 @@ Several components have been implemented to help out with software documentation
 For multiline code samples, use triple backticks. You can also specify which language is used in the fenced code block for associated code highlighting.
 
 ```javascript
-js function greet(name) {
+function greet(name) {
   return `Hello, ${name}!`
 }
 ```
@@ -143,7 +143,9 @@ Perfect for tutorials, API documentation, or any scenario where you want to guid
 
 ## API Route Block
 
-Takes data directly from an OpenAPI spec to populate this component with schema, responses and examples.
+Takes data directly from an OpenAPI spec to populate this component with parameters, request bodies and responses.
+
+<apiReference schemaFile="Swagger-Petstore.json|GET:/pet/{petId}" />
 
 
 ## Directory
