@@ -233,7 +233,10 @@ test('search finds a known phrase in the current locale only', async ({
 test('search skips page chrome and the 404 page', async ({ page }) => {
   await page.goto('/docs');
   const pages = await page.evaluate(async () => {
-    const pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+    // A variable keeps \`astro check\` from resolving the path, which only
+    // exists after a build.
+    const pagefindUrl = '/pagefind/pagefind.js';
+    const pagefind = await import(/* @vite-ignore */ pagefindUrl);
     const { results } = await pagefind.search(null);
     return Promise.all(
       results.map(async (result: { data: () => Promise<unknown> }) => {
