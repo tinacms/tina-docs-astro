@@ -7,7 +7,7 @@ interface Props {
 
 const { markdownUrl } = Astro.props;
 ---
-<div class="relative ml-auto h-fit" data-copy-menu>
+<div class="relative ml-auto h-fit" data-copy-menu data-pagefind-ignore>
   <div class="brand-glass-gradient inline-flex h-fit w-fit overflow-hidden rounded-lg border border-neutral-border-subtle/50 text-neutral-text-secondary shadow-sm">
     <button type="button" data-copy-page={markdownUrl} class="flex cursor-pointer items-center gap-2 px-1.5 py-0.5">
       <Icon name="copy" class="h-4 w-4" />

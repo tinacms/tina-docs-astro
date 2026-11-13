@@ -36,7 +36,7 @@ const muted = 'text-neutral-text-secondary';
         <li>
           <span class="font-mono [overflow-wrap:anywhere]">{typeText(alt)}</span>
           {expandable(alt) && (
-            <details class="ml-2"><summary class="cursor-pointer text-neutral-text-secondary">Show properties</summary><ApiSchemaNode node={alt} /></details>
+            <details class="ml-2"><summary data-pagefind-ignore class="cursor-pointer text-neutral-text-secondary">Show properties</summary><ApiSchemaNode node={alt} /></details>
           )}
         </li>
       ))}
@@ -63,7 +63,7 @@ const muted = 'text-neutral-text-secondary';
           {recursive && <p class={muted}>Recursive: see <span class="font-mono">{recursive.ref}</span> above</p>}
           {inner && (
             <details class="ml-2 mt-1">
-              <summary class="cursor-pointer text-neutral-text-secondary">Show properties</summary>
+              <summary data-pagefind-ignore class="cursor-pointer text-neutral-text-secondary">Show properties</summary>
               <div class="ml-2 border-l border-neutral-border pl-3"><ApiSchemaNode node={inner} /></div>
             </details>
           )}
