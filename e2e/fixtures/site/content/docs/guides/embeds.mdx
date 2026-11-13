@@ -52,10 +52,19 @@ Every embed on one page.
 <codeTabs
   tabs={[
     { name: "TypeScript", language: "typescript", content: "const greeting: string = 'hello';" },
-    { name: "Python", language: "python", content: "greeting = 'hello'" }
+    { name: "Python", language: "python", content: "greeting = 'hello'" },
+    { name: "JavaScript", language: "javascript", content: "const greeting = 'hello';" }
   ]}
   initialSelectedIndex={0}
 />
+
+## Code block
+
+```ts
+const kept = 1; // [!code highlight]
+const removed = 2; // [!code --]
+const added = 3; // [!code ++]
+```
 
 ## File structure
 

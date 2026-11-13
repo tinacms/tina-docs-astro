@@ -21,15 +21,15 @@ const code = (tab: Tab) => (tab.content ?? '').replaceAll('�', ' ');
 <div data-tabs class="my-8" data-tina-field={tinaField(props, 'tabs')}>
   <div class="z-10 flex w-full flex-col rounded-xl border border-neutral-border bg-neutral-background py-0 shadow-lg">
     <div data-tina-field="" class="flex w-full items-center border-b border-neutral-border">
-      <div role="tablist" class="flex flex-1" aria-label="Code samples">
+      <div role="tablist" class="-mb-px flex min-w-0 flex-1 overflow-x-auto pb-px" aria-label="Code samples">
         {tabs.map((tab, i) => (
-          <button type="button" role="tab" id={`tab-${uid}-${i}`} aria-controls={`panel-${uid}-${i}`} aria-selected={i === selected} tabindex={i === selected ? 0 : -1} class="tab relative flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-t-3xl px-6 py-[8px] text-base leading-tight font-bold text-neutral-text transition duration-150 ease-out aria-[selected=false]:opacity-75 aria-[selected=false]:hover:text-neutral-text-secondary aria-[selected=false]:hover:opacity-100">
+          <button type="button" role="tab" id={`tab-${uid}-${i}`} aria-controls={`panel-${uid}-${i}`} aria-selected={i === selected} tabindex={i === selected ? 0 : -1} class="tab relative flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-t-3xl px-3 py-[8px] sm:px-6 text-base leading-tight font-bold text-neutral-text transition duration-150 ease-out aria-[selected=false]:opacity-75 aria-[selected=false]:hover:text-neutral-text-secondary aria-[selected=false]:hover:opacity-100">
             {tab.name}
             <span class="absolute -bottom-0.25 h-0.5 rounded-lg bg-brand-primary transition-[width] w-0 aria-selected-underline"></span>
           </button>
         ))}
       </div>
-      <div class="flex pr-2">
+      <div class="flex shrink-0 pr-2">
         <button type="button" data-copy aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
       </div>
     </div>
