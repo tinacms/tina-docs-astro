@@ -4,12 +4,12 @@ import { endpointMarkdown } from '../../../lib/api-markdown';
 import { endpointTitle } from '../../../lib/api-schema';
 import { docToMarkdown } from '../../../lib/markdown';
 import { locales } from '../../../lib/locales';
-import { isSafeRelativePath, slugOf, slugOfUrl } from '../../../lib/routes';
+import { slugOf, slugOfUrl } from '../../../lib/routes';
 import { apiPages, docPathsByLocale } from '../../../lib/site';
 
 export async function getStaticPaths() {
   const paths = (await docPathsByLocale()).zh;
-  const docs = paths.filter(isSafeRelativePath).map((relativePath) => ({
+  const docs = paths.map((relativePath) => ({
     params: { slug: slugOf(relativePath) || 'index' },
     props: { relativePath, page: undefined },
   }));

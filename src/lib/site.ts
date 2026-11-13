@@ -2,17 +2,24 @@ import { type EndpointPage, planApiPages } from './api-pages';
 import { getApiSchemas, getNav, listDocPaths, navOf } from './data';
 import { type Locale, localeKeys, locales } from './locales';
 import { apiGroupsOf } from './nav';
-import { docUrl, slugOf } from './routes';
+import { assertDocPaths, docUrl, slugOf } from './routes';
 
 let cached: Promise<Record<Locale, string[]>> | undefined;
 
 /**
  * Doc relative paths per locale. Listed once per build; in dev, on every call,
  * so created, renamed and moved docs show up without a restart.
+ * Throws (failing the build) for a file name no page URL can be made from.
  */
 export const docPathsByLocale = () => {
   if (cached && import.meta.env.PROD) return cached;
-  cached = Promise.all(localeKeys.map((key) => listDocPaths(key))).then(
+  cached = Promise.all(
+    localeKeys.map(async (key) => {
+      const paths = await listDocPaths(key);
+      assertDocPaths(locales[key].dir, paths);
+      return paths;
+    })
+  ).then(
     (lists) =>
       Object.fromEntries(localeKeys.map((key, i) => [key, lists[i]])) as Record<
         Locale,
