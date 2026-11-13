@@ -177,6 +177,53 @@ test('choosing a Copy menu item closes the menu and resets its state', async ({
   await toggle.click();
   await panel.getByRole('button', { name: /Copy page/ }).click();
   await expectClosed();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/^# Embeds\n/);
+});
+
+test('Escape closes the Copy menu and returns focus to the toggle', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: /Copy page/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('a click outside the Copy menu closes it', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.locator('h1').click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the Copy page button has an accessible name on phones', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/docs/guides/embeds');
+  const button = page.locator(
+    '[data-copy-menu] > div:first-child > [data-copy-page]'
+  );
+  await expect(button).toHaveAccessibleName('Copy page');
+  const results = await new AxeBuilder({ page })
+    .include('[data-copy-menu]')
+    .withRules(['button-name'])
+    .analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
 test('docs page ships no bridge request, form payload, React or Monaco', async ({
