@@ -1,6 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import { getApiSchemas, getNav, getSettings, navOf } from '../lib/data';
+import {
+  getApiSchemas,
+  getNav,
+  getSettings,
+  navOf,
+  siteMetaOf,
+} from '../lib/data';
 import { apiPages } from '../lib/site';
 
 const [{ data }, settings, schemas] = await Promise.all([
@@ -11,7 +17,7 @@ const [{ data }, settings, schemas] = await Promise.all([
 // Fails the build for an API group that no longer resolves, like every page that shows the navigation.
 await apiPages();
 ---
-<Base title="Page not found" current="" nav={navOf(data)} schemas={schemas} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'} colorScheme={settings.data.settings.colorScheme}>
+<Base title="Page not found" current="" nav={navOf(data)} schemas={schemas} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'} colorScheme={settings.data.settings.colorScheme} siteMeta={siteMetaOf(settings.data.settings)}>
   <div class="mx-8 flex flex-col items-center gap-8 py-16 md:flex-row">
     <div>
       <h1 class="font-heading text-4xl text-brand-primary">Page not found</h1>

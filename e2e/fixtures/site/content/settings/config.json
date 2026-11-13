@@ -12,6 +12,7 @@
   "seoDefaultTitle": "Fixture Docs",
   "publisher": "Fixture",
   "applicationName": "Fixture Docs",
+  "keywords": "fixture, docs",
   "siteUrl": "http://localhost:4321",
   "docsHomepage": "/docs",
   "social": { "twitterHandle": "fixturedocs", "github": "https://github.com/tinacms/tinacms" },
