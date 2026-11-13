@@ -27,8 +27,19 @@ const kids = (content: unknown): Node[] => {
   return (content as { children?: Node[] } | null | undefined)?.children ?? [];
 };
 
-/** Node types `inline()` renders; anything else is a block. */
-const INLINE = new Set(['text', 'a', 'img', 'break']);
+/** Node types `block()` renders as a block; headings are matched separately. */
+const BLOCK = new Set([
+  'p',
+  'ul',
+  'ol',
+  'table',
+  'blockquote',
+  'code_block',
+  'hr',
+  'mdxJsxFlowElement',
+]);
+const isBlock = (node: Node) =>
+  BLOCK.has(node.type) || /^h[1-6]$/.test(node.type);
 
 function inline(nodes: Node[]): string {
   return nodes
@@ -195,11 +206,10 @@ function block(node: Node): string {
     case 'table':
       return table(node);
     case 'blockquote': {
-      // Tina's parser gives a blockquote inline children (text, links), not paragraphs.
+      // Tina's parser gives a blockquote inline children (text, links, inline
+      // HTML), not paragraphs. Render them inline unless one is a real block.
       const children = node.children ?? [];
-      const body = children.every((child) => INLINE.has(child.type))
-        ? inline(children)
-        : blocks(children);
+      const body = children.some(isBlock) ? blocks(children) : inline(children);
       return body ? indent(body, '> ') : '';
     }
     case 'code_block':

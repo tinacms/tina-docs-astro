@@ -267,6 +267,11 @@ test.describe('Markdown output structure', () => {
     );
   });
 
+  test('a blockquote with inline HTML keeps its text', () => {
+    const out = toMarkdown('> Press <kbd>Ctrl</kbd> to copy.');
+    expect(out).toMatch(/^> Press .*to copy\.$/m);
+  });
+
   test('a fence is longer than any backtick run in the code', () => {
     const inner = '```js\nconst a = 1;\n```';
     const out = toMarkdown(`\`\`\`\`md\n${inner}\n\`\`\`\`\n\nAfter.`);
