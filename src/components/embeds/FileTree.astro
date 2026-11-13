@@ -1,17 +1,34 @@
 ---
-import { type FileEntry, fileTreeRows } from '../../lib/file-tree';
+import { type FileEntry, type FileNode, fileTree } from '../../lib/file-tree';
 import Icon from '../ui/Icon.astro';
 
 interface Props {
-  entries: FileEntry[];
+  entries?: FileEntry[];
+  /** Set when rendering a folder's children. */
+  nodes?: FileNode[];
 }
 
-const rows = fileTreeRows(Astro.props.entries);
+const nodes = Astro.props.nodes ?? fileTree(Astro.props.entries ?? []);
+const row = 'flex items-center gap-1 rounded py-0.5 hover:bg-neutral-background-secondary';
+const indent = (level: number) => `padding-left:${level * 1.25}rem`;
+const name = (node: FileNode) =>
+  ['whitespace-nowrap pr-2 text-neutral-text', node.isFolder && 'font-medium'];
 ---
-{rows.map(({ name, isFolder, level }) => (
-  <div class="flex items-center gap-1 py-0.5" style={`padding-left:${level * 1.25}rem`}>
-    {isFolder ? <Icon name="chevron-down" class="h-4 w-4 flex-shrink-0 text-neutral-text-secondary" /> : <span class="w-4 flex-shrink-0"></span>}
-    <Icon name={isFolder ? 'folder' : 'document'} class:list={['h-4 w-4 flex-shrink-0', isFolder ? 'text-blue-500' : 'text-neutral-text-secondary']} />
-    <span class:list={['whitespace-nowrap pr-2 text-neutral-text', isFolder && 'font-medium']}>{name}</span>
-  </div>
-))}
+{nodes.map((node) =>
+  node.isFolder && node.children.length > 0 ? (
+    <details open>
+      <summary class:list={[row, 'w-fit min-w-full cursor-pointer']} style={indent(node.level)}>
+        <Icon name="chevron-right" class="nav-chevron h-4 w-4 flex-shrink-0 text-neutral-text-secondary transition-transform duration-150" />
+        <Icon name="folder" class="h-4 w-4 flex-shrink-0 text-blue-500" />
+        <span class:list={name(node)}>{node.name}</span>
+      </summary>
+      <Astro.self nodes={node.children} />
+    </details>
+  ) : (
+    <div class:list={[row, 'w-fit min-w-full']} style={indent(node.level)}>
+      <span class="w-4 flex-shrink-0"></span>
+      <Icon name={node.isFolder ? 'folder' : 'document'} class:list={['h-4 w-4 flex-shrink-0', node.isFolder ? 'text-blue-500' : 'text-neutral-text-secondary']} />
+      <span class:list={name(node)}>{node.name}</span>
+    </div>
+  )
+)}
