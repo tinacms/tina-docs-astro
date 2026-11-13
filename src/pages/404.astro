@@ -1,22 +1,5 @@
 ---
-import Base from '../layouts/Base.astro';
-import { getApiSchemas, getNav, getSettings, navOf } from '../lib/data';
-import { apiPages } from '../lib/site';
-
-const [{ data }, settings, schemas] = await Promise.all([
-  getNav('en'),
-  getSettings(),
-  getApiSchemas(),
-]);
-// Fails the build for an API group that no longer resolves, like every page that shows the navigation.
-await apiPages();
+import NotFound from '../components/NotFound.astro';
+import { defaultLocale } from '../lib/locales';
 ---
-<Base title="Page not found" current="" nav={navOf(data)} schemas={schemas} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'} colorScheme={settings.data.settings.colorScheme}>
-  <div class="mx-8 flex flex-col items-center gap-8 py-16 md:flex-row">
-    <div>
-      <h1 class="font-heading text-4xl text-brand-primary">Page not found</h1>
-      <p class="mt-2 text-neutral-text"><a href="/docs" class="underline">Back to the docs</a></p>
-    </div>
-    <img src="/img/404-image.jpg" alt="404 Llama" width="1408" height="768" class="h-auto w-full max-w-md rounded-3xl" />
-  </div>
-</Base>
+<NotFound locale={defaultLocale} />

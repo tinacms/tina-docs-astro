@@ -154,13 +154,20 @@ export const lastUpdatedOf = createLastUpdated({
 });
 
 const DAY = 86_400_000;
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
 
-/** "3 days ago" against `now`; "just now" under a minute or in the future. */
-export function relativeTime(date: Date | string, now: Date = new Date()) {
+/**
+ * "3 days ago" against `now`, in `locale`; `justNow` under a minute or in the
+ * future. Defaults to English.
+ */
+export function relativeTime(
+  date: Date | string,
+  now: Date = new Date(),
+  { locale = 'en', justNow = 'just now' } = {}
+) {
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
   const ms = now.getTime() - new Date(date).getTime();
   const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return 'just now';
+  if (minutes < 1) return justNow;
   if (minutes < 60) return rtf.format(-minutes, 'minute');
   const hours = Math.floor(ms / 3_600_000);
   if (hours < 24) return rtf.format(-hours, 'hour');

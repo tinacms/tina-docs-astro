@@ -15,6 +15,11 @@ type PagefindApi = {
 
 const root = document.documentElement;
 
+/** Interface text for the page's locale, written by `Base` (see `src/lib/ui-strings.ts`). */
+const strings: Record<string, string> = JSON.parse(
+  document.querySelector('[data-ui-strings]')?.textContent || '{}'
+);
+
 for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
   toggle.addEventListener('click', () => {
     const dark = root.classList.toggle('dark');
@@ -143,18 +148,18 @@ input?.addEventListener('input', async () => {
   if (!list || !statusEl) return;
   list.replaceChildren();
   if (!query) {
-    statusEl.textContent = 'Start searching the llamas...';
+    statusEl.textContent = strings.searchStart;
     return;
   }
   try {
-    statusEl.textContent = 'Mustering all the Llamas...';
+    statusEl.textContent = strings.searchLoading;
     const api = await loadPagefind();
     const { results } = await api.search(query, {
       filters: { locale: root.lang },
     });
     const items = await Promise.all(results.slice(0, 8).map((r) => r.data()));
     if (ticket !== latest) return;
-    statusEl.textContent = results.length ? '' : 'No Llamas Found...';
+    statusEl.textContent = results.length ? '' : strings.searchEmpty;
     for (const item of items) {
       const li = document.createElement('li');
       const link = document.createElement('a');
@@ -173,7 +178,7 @@ input?.addEventListener('input', async () => {
       list.append(li);
     }
   } catch {
-    statusEl.textContent = 'Search is available after a production build.';
+    statusEl.textContent = strings.searchUnavailable;
   }
 });
 
@@ -220,10 +225,12 @@ const selectTab = (tab: HTMLElement, focus = false) => {
   if (focus) tab.focus();
 };
 
-const flash = (label: Element, text: string) => {
-  label.textContent = 'Copied';
+/** Shows "Copied" on a button label for a moment, then puts its own text back. */
+const flash = (label: HTMLElement) => {
+  label.dataset.label ??= label.textContent ?? '';
+  label.textContent = strings.copied;
   setTimeout(() => {
-    label.textContent = text;
+    label.textContent = label.dataset.label ?? '';
   }, 1500);
 };
 
@@ -277,8 +284,8 @@ const handleCopyMenuClick = async (
     const response = await fetch(page.dataset.copyPage ?? '');
     if (!response.ok) return;
     await navigator.clipboard.writeText(await response.text());
-    const label = menu.querySelector('[data-copy-label]');
-    if (label) flash(label, 'Copy');
+    const label = menu.querySelector<HTMLElement>('[data-copy-label]');
+    if (label) flash(label);
   } finally {
     closeCopyPanel(menu);
   }
@@ -300,7 +307,7 @@ document.addEventListener('click', async (event) => {
     const code = scope?.querySelector('pre')?.textContent;
     if (!code) return;
     await navigator.clipboard.writeText(code);
-    return flash(copy.querySelector('[data-copy-text]') ?? copy, 'Copy');
+    return flash(copy.querySelector<HTMLElement>('[data-copy-text]') ?? copy);
   }
 
   const step = target.closest<HTMLElement>('[data-recipe-step]');

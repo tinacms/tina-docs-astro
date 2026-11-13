@@ -14,6 +14,7 @@ import {
   toRedirectsFile,
 } from './src/lib/redirects.ts';
 import { addNegotiationRoutesToFile } from './src/lib/negotiation.ts';
+import { addNotFoundRoutesToFile } from './src/lib/not-found.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Test-only: E2E_CONTENT_ROOT points at a folder holding a `content/` tree.
@@ -53,6 +54,16 @@ const markdownNegotiation = () => ({
   },
 });
 
+// Vercel only: serves each non-default locale's 404 page for missing URLs
+// under its prefix (src/lib/not-found.ts). Other hosts serve /404.html.
+const localeNotFound = () => ({
+  name: 'locale-not-found',
+  hooks: {
+    'astro:build:done': () =>
+      addNotFoundRoutesToFile(resolve(root, '.vercel/output/config.json')),
+  },
+});
+
 export default defineConfig({
   // Blank means "no site": Astro rejects an empty string, and pages then emit
   // bare-path canonical and OG image URLs.
@@ -63,9 +74,10 @@ export default defineConfig({
   redirects: toAstroRedirects(redirects),
   integrations: [
     tina(),
-    sitemap(),
+    // Locale 404 pages (`/docs/zh/404`) are not content.
+    sitemap({ filter: (page) => !/\/404\/?$/.test(new URL(page).pathname) }),
     redirectRules(),
-    ...(onVercel ? [markdownNegotiation()] : []),
+    ...(onVercel ? [markdownNegotiation(), localeNotFound()] : []),
   ],
   vite: {
     plugins: [tailwindcss()],
