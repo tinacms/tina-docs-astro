@@ -21,7 +21,7 @@ In production mode (with TinaCloud), changes are committed directly to your Git 
 
 ## Local Mode
 
-The TinaCMS editor is available at the `/admin` route of your site (for example, `http://localhost:3000/admin`).
+The TinaCMS editor is available at the `/admin/index.html` route of your site (for example, `http://localhost:4321/admin/index.html`).
 
 Run the below command from the terminal in your project directory to boot up the application.
 
@@ -29,7 +29,7 @@ Run the below command from the terminal in your project directory to boot up the
 pnpm dev
 ```
 
-This will run the TinaCMS local server as well as the NextJS front-end.
+This will run the TinaCMS local server as well as the Astro dev server.
 
 The editing UI is the same as in production, but you can safely test any model or content changes that are out of the ordinary.
 
@@ -47,16 +47,17 @@ You can also test a production instance of your application, hooked up to TinaCl
 
 This may be useful in a pinch to pick up hard-to-find issues.
 
-1. Update your local .env file with:
+1. Update the `.env` file at the root of your project with:
    1. `TINA_TOKEN` from TinaCloud
-   2. `NEXT_PUBLIC_TINA_CLIENT_ID` from TinaCloud
-   3. `NEXT_PUBLIC_TINA_BRANCH` if using branch based editing
-   4. `NEXT_PUBLIC_SITE_URL` to `localhost:3000`
-2. Run the build and start scripts.
+   2. `TINA_CLIENT_ID` from TinaCloud
+   3. `GITHUB_BRANCH` if using branch based editing
+2. Run the build and preview scripts.
 
 ```shell
-pnpm build && pnpm start
+pnpm build && pnpm preview
 ```
+
+The site is served at `http://localhost:4321`, with the editor at `/admin/index.html`.
 
 ## Next Steps
 
