@@ -7,6 +7,7 @@ import type { ApiSchema } from '../lib/api-schema';
 import type { Locale } from '../lib/locales';
 import type { NavData } from '../lib/nav';
 import type { Toc as TocEntries } from '../lib/rich-text';
+import { ui } from '../lib/ui-strings';
 
 type Link = { title: string; url: string };
 
@@ -39,12 +40,13 @@ interface Props {
 }
 
 const { trail, previous, next, toc, ...base } = Astro.props;
+const t = ui(base.locale);
 ---
 <Base {...base}>
   <div class="grid grid-cols-1 gap-8 xl:grid-cols-docs-layout">
     <div class="mx-auto w-full max-w-3xl overflow-hidden xl:col-span-1">
       <div class="mx-8 mt-2 overflow-hidden break-words md:mt-0">
-        <nav aria-label="Breadcrumb" class="mb-2">
+        <nav aria-label={t.breadcrumb} class="mb-2">
           <ol class="flex items-center text-sm">
             {trail.map((item, i) => (
               <li class="flex items-center">
@@ -55,10 +57,10 @@ const { trail, previous, next, toc, ...base } = Astro.props;
           </ol>
         </nav>
         <slot />
-        <nav class="mt-2 flex w-full justify-between gap-4 rounded-lg py-4" aria-label="Pagination">
+        <nav class="mt-2 flex w-full justify-between gap-4 rounded-lg py-4" aria-label={t.pagination}>
           {previous ? (
             <a href={previous.url} rel="prev" class="group relative block py-4 text-left transition-all">
-              <span class="pl-10 text-sm uppercase text-neutral-text-secondary">Previous</span>
+              <span class="pl-10 text-sm uppercase text-neutral-text-secondary">{t.previous}</span>
               <span class="m-0 flex items-center font-light leading-[1.3] text-brand-secondary opacity-80 transition-all duration-150 ease-out group-hover:text-brand-primary group-hover:opacity-100 md:text-xl">
                 <Icon name="chevron-left" class="ml-2 size-7 text-gray-400 transition-all duration-150 ease-out group-hover:text-brand-primary" />
                 <span class="relative brand-secondary-gradient">{previous.title}<span class="absolute bottom-0 left-0 h-[1.5px] w-0 bg-gradient-to-r from-brand-secondary-gradient-start to-brand-secondary-gradient-end transition-all duration-300 ease-in-out group-hover:w-full"></span></span>
@@ -67,7 +69,7 @@ const { trail, previous, next, toc, ...base } = Astro.props;
           ) : <span />}
           {next ? (
             <a href={next.url} rel="next" class="group relative col-start-2 block p-4 text-right transition-all">
-              <span class="pr-6 text-sm uppercase text-neutral-text-secondary md:pr-10">Next</span>
+              <span class="pr-6 text-sm uppercase text-neutral-text-secondary md:pr-10">{t.next}</span>
               <span class="m-0 flex items-center justify-end font-light leading-[1.3] text-brand-secondary opacity-80 transition-all duration-150 ease-out group-hover:text-brand-primary group-hover:opacity-100 md:text-xl">
                 <span class="relative brand-secondary-gradient">{next.title}<span class="absolute bottom-0 left-0 h-[1.5px] w-0 bg-gradient-to-r from-brand-secondary-gradient-start to-brand-secondary-gradient-end transition-all duration-300 ease-in-out group-hover:w-full"></span></span>
                 <Icon name="chevron-right" class="ml-2 size-7 text-gray-400 transition-all duration-150 ease-out group-hover:text-brand-primary" />
@@ -77,8 +79,8 @@ const { trail, previous, next, toc, ...base } = Astro.props;
         </nav>
       </div>
     </div>
-    <div class="sticky top-4 mx-4 hidden h-fit w-64 justify-self-end xl:block">
-      <Toc toc={toc} />
+    <div class="sticky top-4 mx-4 hidden h-fit w-64 justify-self-end xl:block" data-pagefind-ignore>
+      <Toc toc={toc} overview={t.overview} label={t.onThisPage} />
     </div>
   </div>
 </Base>

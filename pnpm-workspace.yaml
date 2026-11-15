@@ -7,3 +7,7 @@ allowBuilds:
   esbuild: true
   sharp: true
 engineStrict: true
+overrides:
+  # astro 7.4.7 pulls in a 2.0.0-beta wasm runtime via peer ranges, which crashes `astro check`
+  "@emnapi/core": 1.11.3
+  "@emnapi/runtime": 1.11.3

@@ -15,7 +15,7 @@ TinaDocs brings a number of key page elements (components) needed for comprehens
 
 They can all be modified or extended upon.
 
-> Some of these components were built in React and used as .mdx components.
+> These components are Astro components, used as embeds in the MDX content.
 
 <cardGrid
   cards={[
@@ -43,8 +43,8 @@ They can all be modified or extended upon.
     {
       title: "Modifying Components",
       description:
-        "Read more about component rendering in this project from a technical perspective.",
-      link: "/docs/tinadocs-features/custom-components",
+        "Embeds are Astro components in src/components/embeds. Read how TinaCMS adds custom components to rich text.",
+      link: "https://tina.io/docs/reference/types/rich-text",
       linkText: "Learn more"
     }
   ]}
@@ -59,8 +59,8 @@ We've included a number of ways to configure or manage your document site more g
     {
       title: "OpenAPI Doc Generation",
       description:
-        "Generate documents based on a provided OpenAPI spec, and re-sync on demand. 🔌",
-      link: "/docs/tinadocs-features/openapi-spec-docs",
+        "Generate API reference pages from an OpenAPI spec at build time. 🔌",
+      link: "/docs/api-documentation/overview",
       linkText: "Read more"
     },
     {
@@ -78,7 +78,7 @@ We've included a number of ways to configure or manage your document site more g
     },
     {
       title: "Redirect Management",
-      description: "Define NextJS redirects from your editing window.",
+      description: "Define redirects from your editing window.",
       link: "/docs/tinadocs-features/redirect-management",
       linkText: "Read more"
     }

@@ -8,10 +8,14 @@ import { components } from './index';
 interface Props {
   level: HeadingLevel;
   id: string;
+  /** Plain text of the heading, for the anchor link's accessible name. */
+  text: string;
   content: TinaRichTextContent;
 }
 
-const { level, id, content } = Astro.props;
+// The anchor sits next to the heading, not around it, so a link in the
+// heading text never nests inside another link (the shape Starlight uses).
+const { level, id, text, content } = Astro.props;
 const Tag = `h${level}` as const;
 const styles = {
   1: 'mt-16 mb-4 text-4xl text-brand-primary font-light',
@@ -22,17 +26,18 @@ const styles = {
   6: 'mt-2 mb-1 text-base font-normal text-neutral-text-secondary',
 } as const;
 const icons = {
-  1: 'size-8 text-brand-primary',
-  2: 'size-6 text-brand-primary',
-  3: 'size-6 text-brand-primary',
-  4: 'size-6 text-brand-primary',
-  5: 'size-4 text-brand-primary',
-  6: 'size-4 text-neutral-text-secondary',
+  1: 'size-8',
+  2: 'size-6',
+  3: 'size-6',
+  4: 'size-6',
+  5: 'size-4',
+  6: 'size-4',
 } as const;
 ---
-<Tag id={id} class:list={['group relative scroll-mt-4 cursor-pointer', styles[level]]}>
-  <a href={`#${id}`} class="heading-anchor inline-block no-underline">
-    <TinaMarkdown content={content} components={components} />
-    <Icon name="link" class:list={['absolute ml-1 mt-1 inline-block opacity-0 transition-opacity duration-200 group-hover:opacity-80', icons[level]]} />
+<div class:list={['heading-wrapper group', styles[level]]}>
+  <Tag id={id} class="inline scroll-mt-4"><TinaMarkdown content={content} components={components} /></Tag>
+  <a href={`#${id}`} class="heading-anchor ml-1 inline-block align-middle no-underline opacity-0 transition-opacity duration-200 group-hover:opacity-80 focus-visible:opacity-100">
+    <Icon name="link" class={icons[level]} />
+    <span class="sr-only">Section titled “{text}”</span>
   </a>
-</Tag>
+</div>

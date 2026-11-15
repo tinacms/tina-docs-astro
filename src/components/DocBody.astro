@@ -8,10 +8,12 @@ import CopyMenu from './layout/CopyMenu.astro';
 import { prepareBody } from '../lib/rich-text';
 import { withApiContext } from '../lib/api-embeds';
 import type { ApiSchema } from '../lib/api-schema';
+import type { Locale } from '../lib/locales';
 
 interface Props {
   doc: DocsQuery | DocsZhQuery;
   markdownUrl?: string;
+  locale: Locale;
   /** Parsed API schemas for `apiReference` embeds. Pages pass the cached ones; the island passes fresh ones. */
   schemas?: ApiSchema[];
   /** True in the admin's live preview, where an empty embed shows a hint. */
@@ -19,7 +21,7 @@ interface Props {
 }
 
 const data = docOf(Astro.props.doc);
-const { markdownUrl, schemas = [], preview = false } = Astro.props;
+const { markdownUrl, locale, schemas = [], preview = false } = Astro.props;
 const prepared = prepareBody(data?.body, components);
 const body = withApiContext(prepared.body, schemas, preview);
 ---
@@ -27,7 +29,7 @@ const body = withApiContext(prepared.body, schemas, preview);
   <>
     <div class="flex w-full flex-row items-center justify-between gap-2">
       <h1 data-tina-field={tinaField(data, 'title')} class="my-4 font-heading text-4xl text-brand-primary">{data.title}</h1>
-      {markdownUrl && <CopyMenu markdownUrl={markdownUrl} />}
+      {markdownUrl && <CopyMenu markdownUrl={markdownUrl} locale={locale} />}
     </div>
     <div data-tina-field={tinaField(data, 'body')} class="doc-body mt-4 font-body font-light leading-normal tracking-normal">
       <TinaMarkdown content={body} components={components} />

@@ -10,7 +10,7 @@ type Props = {
 const props = Astro.props;
 const { accordionItems = [], fullWidth = true } = props;
 ---
-<div data-tina-field={tinaField(props, 'accordionItems')} class:list={['mx-auto mb-5 flex flex-col items-center justify-center overflow-hidden rounded-lg border border-neutral-border bg-neutral-background shadow-md', fullWidth ? 'w-full' : 'w-full md:w-3/4']}>
+<div data-tina-field={tinaField(props)} class:list={['mx-auto mb-5 flex flex-col items-center justify-center overflow-hidden rounded-lg border border-neutral-border bg-neutral-background shadow-md', fullWidth ? 'w-full' : 'w-full md:w-3/4']}>
   {accordionItems.map((item, i) => (
     <div class="w-full">
       <Accordion {...item} bare />
