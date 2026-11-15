@@ -1,3 +1,5 @@
+import { layoutIds } from '../lib/layout-ids';
+
 type PagefindSubResult = {
   url: string;
   excerpt: string;
@@ -51,7 +53,7 @@ themeSelect?.addEventListener('change', (event) => {
 // The header is a Tina island: in the editor its HTML is replaced on every
 // edit, so its controls are looked up when used, never held from page load.
 const setMobileNav = (open: boolean) => {
-  const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
+  const mobileNav = document.getElementById(layoutIds.mobileNav);
   if (!mobileNav) return;
   mobileNav.hidden = !open;
   document

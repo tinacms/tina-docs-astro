@@ -409,7 +409,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(19);
+  expect(urls).toHaveLength(20);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -429,6 +429,77 @@ test('headings get unique ids, including non-Latin ones', async ({ page }) => {
     .locator('main h2')
     .evaluateAll((els) => els.map((el) => el.id));
   expect(ids).toEqual(['中文标题', '中文标题-1']);
+});
+
+test('headings named like layout ids leave the skip link, menu and theme label alone', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/headings');
+  const ids = await page
+    .locator('[id]')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  const headings = await page
+    .locator('main h2')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(headings).toEqual([
+    'content-1',
+    'mobile-nav-1',
+    'theme-name-1',
+    'read-the-installation-guide-first',
+    'content-2',
+  ]);
+  // The contents list links to the same ids the headings carry.
+  const tocLinks = await page
+    .locator('[data-toc-id] a')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+  expect(tocLinks).toEqual(headings.map((id) => `#${id}`));
+
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'Skip to content' })
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#content$/);
+  await expect(page.locator(':target')).toHaveJSProperty('tagName', 'MAIN');
+
+  await expect(page.getByLabel('Theme', { exact: true })).toHaveJSProperty(
+    'tagName',
+    'SELECT'
+  );
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Close navigation' })
+  ).toBeVisible();
+});
+
+test('a heading with a link in it renders no nested links', async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get('/docs/guides/headings')).text();
+  let depth = 0;
+  let deepest = 0;
+  for (const [tag] of html.matchAll(/<a[\s>]|<\/a>/g)) {
+    depth += tag === '</a>' ? -1 : 1;
+    deepest = Math.max(deepest, depth);
+  }
+  expect(deepest).toBe(1);
+
+  await page.goto('/docs/guides/headings');
+  const heading = page.locator('main h2#read-the-installation-guide-first');
+  await expect(heading).toHaveText('Read the installation guide first');
+  await expect(heading.getByRole('link')).toHaveAttribute(
+    'href',
+    '/docs/getting-started/installation'
+  );
+  await expect(
+    page.getByRole('link', {
+      name: 'Section titled “Read the installation guide first”',
+    })
+  ).toHaveAttribute('href', '#read-the-installation-guide-first');
 });
 
 /** Resolves once the page has stopped scrolling for a moment. */
@@ -580,7 +651,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(20);
+  expect(pages).toHaveLength(21);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {
