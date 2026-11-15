@@ -1,10 +1,26 @@
 import { layoutIds } from '../lib/layout-ids';
 
+type PagefindSubResult = {
+  url: string;
+  excerpt: string;
+  locations: number[];
+};
+
 type PagefindResult = {
   url: string;
   meta: { title?: string };
   excerpt: string;
+  sub_results: PagefindSubResult[];
 };
+
+// Link to the section with the most matches, the way Pagefind's own UI ranks
+// sub-results, so a result opens at the matching heading, not the page top.
+const bestSection = (item: PagefindResult) =>
+  item.sub_results.reduce<PagefindSubResult | undefined>(
+    (best, sub) =>
+      !best || sub.locations.length > best.locations.length ? sub : best,
+    undefined
+  ) ?? item;
 
 type PagefindApi = {
   search: (
@@ -16,15 +32,6 @@ type PagefindApi = {
 };
 
 const root = document.documentElement;
-
-for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
-  toggle.addEventListener('click', () => {
-    const dark = root.classList.toggle('dark');
-    try {
-      localStorage.setItem('theme', dark ? 'dark' : 'light');
-    } catch {}
-  });
-}
 
 const themeSelect =
   document.querySelector<HTMLSelectElement>('[data-theme-name]');
@@ -43,67 +50,50 @@ themeSelect?.addEventListener('change', (event) => {
   } catch {}
 });
 
-const mobileNav = document.getElementById(layoutIds.mobileNav);
-const mobileNavOpen = document.querySelector<HTMLElement>(
-  '[data-mobile-nav-open]'
-);
+// The header is a Tina island: in the editor its HTML is replaced on every
+// edit, so its controls are looked up when used, never held from page load.
 const setMobileNav = (open: boolean) => {
+  const mobileNav = document.getElementById(layoutIds.mobileNav);
   if (!mobileNav) return;
   mobileNav.hidden = !open;
-  mobileNavOpen?.setAttribute('aria-expanded', String(open));
+  document
+    .querySelector('[data-mobile-nav-open]')
+    ?.setAttribute('aria-expanded', String(open));
 };
-mobileNavOpen?.addEventListener('click', () => setMobileNav(true));
-for (const closer of document.querySelectorAll('[data-mobile-nav-close]')) {
-  closer.addEventListener('click', () => setMobileNav(false));
-}
 
-const picker = document.querySelector<HTMLElement>('[data-tab-picker]');
-const pickerList = picker?.querySelector<HTMLElement>('[data-tab-picker-list]');
-picker
-  ?.querySelector('[data-tab-picker-toggle]')
-  ?.addEventListener('click', () => {
-    if (!pickerList) return;
-    pickerList.hidden = !pickerList.hidden;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.toggle('rotate-180', !pickerList.hidden);
+const setPickerOpen = (picker: Element, open: boolean) => {
+  const list = picker.querySelector<HTMLElement>('[data-tab-picker-list]');
+  if (list) list.hidden = !open;
+  picker
+    .querySelector('[data-tab-picker-toggle] svg')
+    ?.classList.toggle('rotate-180', open);
+};
+
+const chooseTab = (option: HTMLElement) => {
+  const index = option.dataset.tabOption;
+  for (const nav of document.querySelectorAll<HTMLElement>('[data-tab-nav]')) {
+    nav.hidden = nav.dataset.tabNav !== index;
+  }
+  const picker = option.closest('[data-tab-picker]');
+  if (!picker) return;
+  const label = picker.querySelector('[data-tab-picker-label]');
+  if (label) label.textContent = option.textContent;
+  setPickerOpen(picker, false);
+};
+
+const searchKey = /mac|iphone|ipad|ipod/i.test(navigator.userAgent)
+  ? null
+  : 'Ctrl + K';
+const labelSearchHint = () => {
+  const hint = document.querySelector('[data-search-hint]');
+  if (hint && searchKey) hint.textContent = searchKey;
+};
+labelSearchHint();
+const headerIsland = document.querySelector('header')?.parentElement;
+if (headerIsland && window.self !== window.top) {
+  new MutationObserver(labelSearchHint).observe(headerIsland, {
+    childList: true,
   });
-for (const option of picker?.querySelectorAll<HTMLElement>(
-  '[data-tab-option]'
-) ?? []) {
-  option.addEventListener('click', () => {
-    const index = option.dataset.tabOption;
-    for (const nav of document.querySelectorAll<HTMLElement>(
-      '[data-tab-nav]'
-    )) {
-      nav.hidden = nav.dataset.tabNav !== index;
-    }
-    const label = picker?.querySelector('[data-tab-picker-label]');
-    if (label) label.textContent = option.textContent;
-    if (pickerList) pickerList.hidden = true;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.remove('rotate-180');
-  });
-}
-
-const kebab = document.querySelector<HTMLElement>('[data-kebab]');
-const kebabPanel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
-kebab?.querySelector('[data-kebab-toggle]')?.addEventListener('click', () => {
-  if (kebabPanel) kebabPanel.hidden = !kebabPanel.hidden;
-});
-document.addEventListener('mousedown', (event) => {
-  const target = event.target as Node;
-  if (kebabPanel && !kebab?.contains(target)) kebabPanel.hidden = true;
-  if (pickerList && !picker?.contains(target)) pickerList.hidden = true;
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') setMobileNav(false);
-});
-
-const searchHint = document.querySelector('[data-search-hint]');
-if (searchHint && !/mac|iphone|ipad|ipod/i.test(navigator.userAgent)) {
-  searchHint.textContent = 'Ctrl + K';
 }
 
 const dialog = document.querySelector<HTMLDialogElement>(
@@ -124,9 +114,44 @@ const openSearch = () => {
   dialog?.showModal();
   input?.focus();
 };
-document
-  .querySelector('[data-search-open]')
-  ?.addEventListener('click', openSearch);
+
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest('[data-theme-toggle]')) {
+    const dark = root.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+    } catch {}
+    return;
+  }
+  if (target.closest('[data-search-open]')) return openSearch();
+  if (target.closest('[data-mobile-nav-open]')) return setMobileNav(true);
+  if (target.closest('[data-mobile-nav-close]')) return setMobileNav(false);
+  const pickerToggle = target.closest('[data-tab-picker-toggle]');
+  const picker = pickerToggle?.closest('[data-tab-picker]');
+  if (picker) {
+    const list = picker.querySelector<HTMLElement>('[data-tab-picker-list]');
+    return setPickerOpen(picker, !!list?.hidden);
+  }
+  const option = target.closest<HTMLElement>('[data-tab-option]');
+  if (option) return chooseTab(option);
+  const kebabToggle = target.closest('[data-kebab-toggle]');
+  const panel = kebabToggle
+    ?.closest('[data-kebab]')
+    ?.querySelector<HTMLElement>('[data-kebab-panel]');
+  if (panel) panel.hidden = !panel.hidden;
+});
+document.addEventListener('mousedown', (event) => {
+  const target = event.target as Node;
+  const kebab = document.querySelector('[data-kebab]');
+  const panel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
+  if (panel && !kebab?.contains(target)) panel.hidden = true;
+  const picker = document.querySelector('[data-tab-picker]');
+  if (picker && !picker.contains(target)) setPickerOpen(picker, false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setMobileNav(false);
+});
 document.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   const shortcut =
@@ -158,9 +183,10 @@ input?.addEventListener('input', async () => {
     if (ticket !== latest) return;
     statusEl.textContent = results.length ? '' : 'No Llamas Found...';
     for (const item of items) {
+      const section = bestSection(item);
       const li = document.createElement('li');
       const link = document.createElement('a');
-      link.href = item.url;
+      link.href = section.url;
       link.className =
         'group block rounded-lg p-3 transition-colors hover:bg-neutral-background-secondary';
       const title = document.createElement('strong');
@@ -169,7 +195,7 @@ input?.addEventListener('input', async () => {
       const excerpt = document.createElement('span');
       excerpt.className =
         'mt-1 line-clamp-2 block text-sm text-neutral-text-secondary';
-      excerpt.innerHTML = item.excerpt;
+      excerpt.innerHTML = section.excerpt;
       link.append(title, excerpt);
       li.append(link);
       list.append(li);
@@ -191,21 +217,79 @@ if (tocItems.length) {
     for (const other of tocItems) other.removeAttribute('data-active');
     item?.setAttribute('data-active', '');
   };
-  const headings = [...byId.keys()].flatMap((id) => {
-    const heading = document.getElementById(id);
-    return heading ? [heading] : [];
-  });
+  const findHeadings = () =>
+    [...byId.keys()].flatMap((id) => {
+      const heading = document.getElementById(id);
+      return heading ? [heading] : [];
+    });
+  let headings = findHeadings();
+  // The current section is the last heading above a line just under where a
+  // TOC jump lands it (scroll-mt-4), like Starlight's reading band. At the
+  // bottom of the page the last item wins, since a short final section never
+  // reaches the line. A TOC link (or a #hash on load) pins its item until the
+  // user scrolls again, for short sections near the end.
+  const line = 80;
+  let pinned: HTMLElement | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = undefined;
+    }, 150);
+  };
+  const pin = (item: HTMLElement | undefined) => {
+    if (!item) return;
+    pinned = item;
+    settle();
+    activate(item);
+  };
   const update = () => {
+    if (pinned) return activate(pinned);
+    const atBottom =
+      window.scrollY > 0 &&
+      window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 1;
     let current: HTMLElement | undefined = top;
-    for (const heading of headings) {
-      if (heading.getBoundingClientRect().top <= window.innerHeight * 0.3) {
-        current = byId.get(heading.id);
+    if (atBottom && headings.length) {
+      current = byId.get(headings[headings.length - 1].id);
+    } else {
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= line) {
+          current = byId.get(heading.id);
+        }
       }
     }
     activate(current);
   };
-  document.addEventListener('scroll', update, { passive: true });
+  document.addEventListener(
+    'scroll',
+    () => {
+      // Scroll events while a pinned jump is still moving keep the pin.
+      if (settling) settle();
+      else pinned = undefined;
+      update();
+    },
+    { passive: true }
+  );
+  document.querySelector('[data-toc]')?.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement).closest('a');
+    if (link) pin(link.closest<HTMLElement>('.toc-item') ?? undefined);
+  });
+  try {
+    pin(byId.get(decodeURIComponent(location.hash.slice(1))));
+  } catch {
+    // A malformed #hash just leaves nothing pinned.
+  }
   update();
+
+  // The Tina bridge swaps the doc island's HTML with no event, so look the
+  // headings up again whenever the page changes inside the admin iframe.
+  if (window.self !== window.top) {
+    new MutationObserver(() => {
+      headings = findHeadings();
+      update();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 }
 
 const selectTab = (tab: HTMLElement, focus = false) => {
@@ -229,15 +313,52 @@ const flash = (label: Element, text: string) => {
   }, 1500);
 };
 
-/** Hides the Copy menu panel, resets the toggle's aria-expanded, and returns focus to the toggle if it was inside the panel. */
-const closeCopyPanel = (menu: HTMLElement) => {
+/** Hides the Copy menu panel and resets the toggle's aria-expanded. By default focus returns to the toggle if it was inside the panel; `refocus` overrides that. */
+const closeCopyPanel = (menu: HTMLElement, refocus?: boolean) => {
   const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
   const toggle = menu.querySelector<HTMLElement>('[data-copy-toggle]');
   if (!panel) return;
   const hadFocus = panel.contains(document.activeElement);
   panel.hidden = true;
   toggle?.setAttribute('aria-expanded', 'false');
-  if (hadFocus) toggle?.focus();
+  if (refocus ?? hadFocus) toggle?.focus();
+};
+
+const openCopyMenus = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-copy-menu]')].filter(
+    (menu) => menu.querySelector('[data-copy-panel]:not([hidden])')
+  );
+
+// A click outside an open Copy menu closes it, leaving focus where the click put it.
+document.addEventListener('mousedown', (event) => {
+  for (const menu of openCopyMenus()) {
+    if (!menu.contains(event.target as Node)) closeCopyPanel(menu, false);
+  }
+});
+
+// Escape closes an open Copy menu; focus goes back to the toggle if it was in the menu.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  for (const menu of openCopyMenus()) {
+    closeCopyPanel(menu, menu.contains(document.activeElement));
+  }
+});
+
+/**
+ * Copies the page's Markdown. Safari only allows a clipboard write during the click, so the
+ * write starts now and the fetched text is handed to it as a promise. writeText is the
+ * fallback for browsers without ClipboardItem.
+ */
+const copyMarkdown = async (url: string) => {
+  const text = fetch(url).then((response) => {
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response.text();
+  });
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard.write) {
+    return navigator.clipboard.writeText(await text);
+  }
+  const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+  return navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
 };
 
 /** The LLM prompt needs an absolute .md URL, so the hrefs are built from the current origin each time the menu opens (a build-time localhost siteUrl can't leak). */
@@ -276,9 +397,7 @@ const handleCopyMenuClick = async (
   const page = target.closest<HTMLElement>('[data-copy-page]');
   if (!page) return;
   try {
-    const response = await fetch(page.dataset.copyPage ?? '');
-    if (!response.ok) return;
-    await navigator.clipboard.writeText(await response.text());
+    await copyMarkdown(page.dataset.copyPage ?? '');
     const label = menu.querySelector('[data-copy-label]');
     if (label) flash(label, 'Copy');
   } finally {
