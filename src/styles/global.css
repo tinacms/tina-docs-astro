@@ -629,8 +629,14 @@ mark {
   font-weight: bold;
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+/* The open mobile menu is a modal dialog; keep the page behind it from scrolling. */
+html:has(#mobile-nav[open]) {
+  overflow: hidden;
 }
 body {
   color: var(--neutral-text);
@@ -672,6 +678,14 @@ body {
   margin: 0;
 }
 .doc-body .api-endpoint li {
+  margin: 0;
+}
+/* Recipe steps carry their own numbers. */
+.doc-body [data-recipe] ol {
+  list-style: none;
+  margin: 0;
+}
+.doc-body [data-recipe] li {
   margin: 0;
 }
 .doc-body :not(pre) > code {
@@ -744,7 +758,7 @@ body {
 .astro-code span {
   color: var(--shiki-light);
 }
-.dark .astro-code span {
+.dark .astro-code span:not(.line) {
   background-color: transparent !important;
 }
 pre.astro-code {
@@ -836,6 +850,7 @@ details[open] > summary .nav-chevron {
 }
 .recipe-step[aria-pressed="true"] .recipe-step-text {
   display: block;
+  color: inherit;
 }
 .embed-code pre.astro-code {
   padding: 1.25rem 0.5rem;

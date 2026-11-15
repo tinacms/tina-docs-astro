@@ -35,7 +35,7 @@ jobs:
         env:
           E2E_TARGET: public
       # After Playwright, because this rebuild overwrites the dist it serves.
-      - name: SITE_URL reaches canonical, og:image and sitemap
+      - name: SITE_URL reaches canonical, hreflang, og:image and sitemap
         run: |
           pnpm build:e2e
           node scripts/check-site-url.mjs dist/client https://docs.example.test

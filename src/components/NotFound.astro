@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+import {
+  getApiSchemas,
+  getNav,
+  getSettings,
+  navOf,
+  siteMetaOf,
+} from '../lib/data';
+import { type Locale, locales } from '../lib/locales';
+import { apiPages } from '../lib/site';
+import { ui } from '../lib/ui-strings';
+
+/**
+ * The 404 page for one locale, with that locale's navigation and text. `/404`
+ * is the default locale's; each other locale has `<prefix>/404`, which the host
+ * serves for missing URLs under its prefix (see `src/lib/not-found.ts`).
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = ui(locale);
+const [{ data }, settings, schemas] = await Promise.all([
+  getNav(locale),
+  getSettings(),
+  getApiSchemas(),
+]);
+// Fails the build for an API group that no longer resolves, like every page that shows the navigation.
+await apiPages();
+---
+<Base title={t.notFoundTitle} locale={locale} current="" nav={navOf(data)} schemas={schemas} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'} colorScheme={settings.data.settings.colorScheme} searchable={false} siteMeta={siteMetaOf(settings.data.settings)}>
+  <div class="mx-8 flex flex-col items-center gap-8 py-16 md:flex-row">
+    <div>
+      <h1 class="font-heading text-4xl text-brand-primary">{t.notFoundTitle}</h1>
+      <p class="mt-2 text-neutral-text"><a href={locales[locale].prefix} class="underline">{t.notFoundBack}</a></p>
+    </div>
+    <img src="/img/404-image.jpg" alt={t.notFoundImageAlt} width="1408" height="768" class="h-auto w-full max-w-md rounded-3xl" />
+  </div>
+</Base>

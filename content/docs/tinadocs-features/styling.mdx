@@ -23,11 +23,9 @@ You can find this configuration in `src/styles/global.css`
 
 You can specify  a new theme in addition to those shown, you'll need to update…
 
-* The Tina collection with the new option at `tina/collections/settings.tsx`
-* The theme selector, `src/components/ui/theme-selector.tsx`
-* The styles file with the new theme, at `src/styles/global.css`
-
-> 💡 **For detailed instructions on creating custom themes**, including step-by-step guides, color guidelines, and examples, see the [Custom Theming section in the README](https://github.com/tinacms/tina-docs/blob/main/README.md).
+* The theme list at `tina/admin-fields/themes.ts`, which feeds the Theme option in Settings and its colour swatches
+* The theme picker shown in development, `src/components/layout/ThemeSelector.astro`
+* The styles file with a `.theme-<name>` and a `.theme-<name>.dark` block, at `src/styles/global.css`
 
 ## Typography
 
@@ -95,7 +93,7 @@ Styling for components or the overall site requires modifying the code, but is s
 
 You can customize your site's styling by:
 
-1. Modifying your `tailwind.config.js` file to update colors, fonts, spacing, and other design tokens
+1. Updating the design tokens (colors, fonts, spacing) in the `@theme` block of `src/styles/global.css`; Tailwind CSS 4 has no `tailwind.config.js`
 2. Applying Tailwind utility classes directly to components
 3. Creating custom CSS in your project that extends Tailwind's capabilities
 
@@ -103,10 +101,6 @@ For a complete guide to Tailwind's capabilities, refer to the [official Tailwind
 
 ### Component-Specific Styling
 
-You can customize the appearance of specific Tina components – the tailwind in the `/app` router and embeds (`/components/tina-markdown`) directories can be updated to match your colour scheme and UI standards.
+You can customize the appearance of specific Tina components – the Tailwind classes in the page layout (`src/components/layout`) and embeds (`src/components/embeds`) directories can be updated to match your colour scheme and UI standards.
 
 TinaCMS itself is only coupled to the props defining data for components.
-
-```jsx
-// Example: Customizing a Tina component
-```

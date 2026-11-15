@@ -6,6 +6,7 @@ import {
   type Endpoint,
   type MediaContent,
   endpointSlug,
+  enumValuesOf,
 } from '../../lib/api-schema';
 
 interface Props {
@@ -67,7 +68,7 @@ const sectionClass = 'mt-6 mb-2 text-xl font-light text-brand-primary';
                   {param.required && <span class="text-xs font-medium uppercase text-red-700 dark:text-red-300">required</span>}
                 </div>
                 {param.description && <p class:list={['whitespace-pre-line', muted]}>{param.description}</p>}
-                {param.schema.enumValues && <p class={muted}>Enum: {param.schema.enumValues.join(', ')}</p>}
+                {enumValuesOf(param.schema) && <p class={muted}>Enum: {enumValuesOf(param.schema)?.join(', ')}</p>}
                 {param.schema.defaultValue !== undefined && <p class={muted}>Default: {param.schema.defaultValue}</p>}
               </li>
             ))}
