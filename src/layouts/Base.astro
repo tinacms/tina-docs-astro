@@ -31,6 +31,8 @@ interface Props {
   socialTitle?: string;
   /** Twitter handle including the leading `@`. */
   twitterSite?: string;
+  /** Whether Pagefind indexes this page. False for pages that aren't docs, like the 404. */
+  searchable?: boolean;
 }
 
 const {
@@ -50,6 +52,7 @@ const {
   siteUrl = '',
   socialTitle = title,
   twitterSite,
+  searchable = true,
 } = Astro.props;
 const colorsCss = siteColorsCss(colorScheme);
 const ogSrc = sanitizeImageSrc(ogImage);
@@ -109,7 +112,7 @@ const pageUrl =
                 <Sidebar nav={nav} schemas={schemas} locale={locale} current={current} />
               </TinaIsland>
             </aside>
-            <main id="content" class="min-w-0 flex-1" data-pagefind-body>
+            <main id="content" class="min-w-0 flex-1" data-pagefind-body={searchable ? '' : undefined}>
               <slot />
             </main>
           </div>

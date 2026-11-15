@@ -127,7 +127,7 @@ const lastEdited = doc.last_edited
       <DocBody doc={data} markdownUrl={markdownUrl} schemas={schemas} />
     </TinaIsland>
     {lastUpdated ? (
-      <div data-last-updated class="text-sm text-slate-500">
+      <div data-last-updated data-pagefind-ignore class="text-sm text-slate-500">
         Last updated by <strong>{lastUpdated.author}</strong>{' '}
         <time datetime={lastUpdated.updatedAt}>{relativeTime(lastUpdated.updatedAt)}</time>.{' '}
         <a
@@ -139,6 +139,6 @@ const lastEdited = doc.last_edited
         >See history</a>
       </div>
     ) : lastEdited && (
-      <span class="text-md font-body font-light text-slate-500">Last Edited: {lastEdited}</span>
+      <span data-pagefind-ignore class="text-md font-body font-light text-slate-500">Last Edited: {lastEdited}</span>
     )}
 </DocShell>

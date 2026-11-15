@@ -30,7 +30,7 @@ const code = (tab: Tab) => (tab.content ?? '').replaceAll('�', ' ');
         ))}
       </div>
       <div class="flex pr-2">
-        <button type="button" data-copy aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
+        <button type="button" data-copy data-pagefind-ignore aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
       </div>
     </div>
     {tabs.map((tab, i) => (

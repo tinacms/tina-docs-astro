@@ -1,8 +1,24 @@
+type PagefindSubResult = {
+  url: string;
+  excerpt: string;
+  locations: number[];
+};
+
 type PagefindResult = {
   url: string;
   meta: { title?: string };
   excerpt: string;
+  sub_results: PagefindSubResult[];
 };
+
+// Link to the section with the most matches, the way Pagefind's own UI ranks
+// sub-results, so a result opens at the matching heading, not the page top.
+const bestSection = (item: PagefindResult) =>
+  item.sub_results.reduce<PagefindSubResult | undefined>(
+    (best, sub) =>
+      !best || sub.locations.length > best.locations.length ? sub : best,
+    undefined
+  ) ?? item;
 
 type PagefindApi = {
   search: (
@@ -156,9 +172,10 @@ input?.addEventListener('input', async () => {
     if (ticket !== latest) return;
     statusEl.textContent = results.length ? '' : 'No Llamas Found...';
     for (const item of items) {
+      const section = bestSection(item);
       const li = document.createElement('li');
       const link = document.createElement('a');
-      link.href = item.url;
+      link.href = section.url;
       link.className =
         'group block rounded-lg p-3 transition-colors hover:bg-neutral-background-secondary';
       const title = document.createElement('strong');
@@ -167,7 +184,7 @@ input?.addEventListener('input', async () => {
       const excerpt = document.createElement('span');
       excerpt.className =
         'mt-1 line-clamp-2 block text-sm text-neutral-text-secondary';
-      excerpt.innerHTML = item.excerpt;
+      excerpt.innerHTML = section.excerpt;
       link.append(title, excerpt);
       li.append(link);
       list.append(li);
