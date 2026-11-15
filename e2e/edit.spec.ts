@@ -53,7 +53,7 @@ const editFirstTabTitle = async (page: Page, title: string) => {
   await tabTitle.fill(title);
 };
 
-/** Opens a navigation form and its first page picker; returns the picker's groups and options. */
+/** Opens a navigation form and its first page picker; returns the picker's groups, option paths and titles. */
 const pickerOptions = async (page: Page, url: string) => {
   await page.goto(url);
   await enterEditMode(page);
@@ -62,8 +62,13 @@ const pickerOptions = async (page: Page, url: string) => {
   await page.getByText(/^🔗/).first().click();
   await page.locator('[role=combobox]').first().click();
   const groups = await page.locator('[cmdk-group-heading]').allTextContents();
-  const options = await page.locator('[cmdk-item]').allTextContents();
-  return { groups, options };
+  const options = await page
+    .locator('[cmdk-item] [data-doc-path]')
+    .allTextContents();
+  const titles = await page
+    .locator('[cmdk-item] [data-doc-title]')
+    .allTextContents();
+  return { groups, options, titles };
 };
 
 test('the zh navigation picker offers only zh docs', async ({ page }) => {
@@ -77,10 +82,13 @@ test('the zh navigation picker offers only zh docs', async ({ page }) => {
 
 test('the en navigation picker offers only en docs', async ({ page }) => {
   const errors = failOnErrors(page);
-  const { groups, options } = await pickerOptions(page, enNav);
+  const { groups, options, titles } = await pickerOptions(page, enNav);
   expect(groups).toEqual(['docs']);
   expect(options.length).toBeGreaterThan(0);
   for (const option of options) expect(option).toMatch(/^content\/docs\//);
+  // Each option leads with the page title, not its file path
+  expect(titles).toHaveLength(options.length);
+  expect(titles).toContain('Installation');
   expect(errors).toEqual([]);
 });
 
@@ -151,6 +159,30 @@ test('the nav island returns each locale its own links', async ({
   const en = await links('en', '/docs');
   expect(en.length).toBeGreaterThan(0);
   for (const href of en) expect(href).not.toMatch(/^\/docs\/zh/);
+});
+
+test('a newly inserted Callout starts with body text', async ({ page }) => {
+  await page.goto('/admin/index.html#/collections/edit/docs/guides/search');
+  await maybeEnterEditMode(page);
+  const paragraph = page.getByText(
+    "Results are filtered to the page's locale."
+  );
+  await paragraph.click();
+  await page.keyboard.press('End');
+  await page.getByText('Embed', { exact: true }).first().click();
+  await page.getByText('Callout', { exact: true }).last().click();
+  const inserted = page
+    .locator('[contenteditable="true"]')
+    .first()
+    .getByText('Callout', { exact: true })
+    .last();
+  await inserted.click();
+  await expect(page.getByRole('combobox', { name: 'Variant' })).toHaveValue(
+    'warning'
+  );
+  await expect(page.locator('[contenteditable="true"]').first()).toHaveText(
+    'This is a callout'
+  );
 });
 
 test('the header island returns the header, with only same-locale alternates', async ({
