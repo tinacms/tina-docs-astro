@@ -1,4 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -12,7 +19,7 @@ import { docToMarkdown } from '../src/lib/markdown';
 import { endpointMarkdown } from '../src/lib/api-markdown';
 import type { Endpoint } from '../src/lib/api-schema';
 import { markdownUrlOf } from '../src/lib/routes';
-import { fileTreeRows } from '../src/lib/file-tree';
+import { type FileNode, fileTree } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
 import {
@@ -22,9 +29,12 @@ import {
   markdownAcceptPattern,
   negotiationRoutes,
 } from '../src/lib/negotiation';
+import { addNotFoundRoutes, notFoundRoutes } from '../src/lib/not-found';
 import { isLocalPath } from '../src/lib/redirects';
+import { assertDocPaths } from '../src/lib/routes';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
+import { robotsTxt, siteUrlWarning } from '../src/lib/site-url';
 import {
   createLastUpdated,
   historyTitle,
@@ -80,6 +90,22 @@ test.describe('build guards', () => {
     expect(() => assertNavTargets(tree, new Set(['/docs/gone']))).not.toThrow();
   });
 
+  test('a doc file name no page URL can be made from fails the build', () => {
+    const dir = 'content/docs';
+    expect(() =>
+      assertDocPaths(dir, ['index.mdx', 'guides/a_b-1.mdx', 'zh/文档.mdx'])
+    ).not.toThrow();
+    for (const bad of [
+      'guides/release notes v2.0.mdx',
+      'guides/a.b.mdx',
+      'guides/page.md',
+    ]) {
+      expect(() => assertDocPaths(dir, ['index.mdx', bad])).toThrow(
+        `Rename: ${dir}/${bad}`
+      );
+    }
+  });
+
   test('every page picker in a navigation collection names only its own docs collection', () => {
     const references: unknown[] = [];
     const walk = (node: unknown) => {
@@ -102,6 +128,23 @@ test.describe('build guards', () => {
       components
     );
     expect(toc.map((entry) => entry.id)).toEqual(['a', 'a-1', 'a-1-1']);
+  });
+
+  test('heading ids never take an id the layout uses', () => {
+    const { toc } = prepareBody(
+      {
+        children: ['Content', 'Mobile Nav', 'Theme name', 'Install'].map(
+          (text) => heading(text)
+        ),
+      },
+      components
+    );
+    expect(toc.map((entry) => entry.id)).toEqual([
+      'content-1',
+      'mobile-nav-1',
+      'theme-name-1',
+      'install',
+    ]);
   });
 
   test('redirect paths must be plain local paths', () => {
@@ -136,19 +179,23 @@ test.describe('build guards', () => {
   });
 
   test('a file tree terminates for id-less folders and parent cycles', () => {
+    const flat = (nodes: FileNode[]): string[] =>
+      nodes.flatMap((n) => [`${n.level}:${n.name}`, ...flat(n.children)]);
     expect(
-      fileTreeRows([
+      fileTree([
         { name: 'src', type: 'folder' },
         { name: 'a.ts', type: 'file', parentId: 'x' },
       ])
-    ).toEqual([{ name: 'src', isFolder: true, level: 0 }]);
+    ).toEqual([{ name: 'src', isFolder: true, level: 0, children: [] }]);
     expect(
-      fileTreeRows([
-        { id: 'a', name: 'a', type: 'folder' },
-        { id: 'b', name: 'b', type: 'folder', parentId: 'a' },
-        { id: 'a', name: 'again', type: 'folder', parentId: 'b' },
-        { name: 'f', type: 'file', parentId: 'a' },
-      ]).map((row) => `${row.level}:${row.name}`)
+      flat(
+        fileTree([
+          { id: 'a', name: 'a', type: 'folder' },
+          { id: 'b', name: 'b', type: 'folder', parentId: 'a' },
+          { id: 'a', name: 'again', type: 'folder', parentId: 'b' },
+          { name: 'f', type: 'file', parentId: 'a' },
+        ])
+      )
     ).toEqual(['0:a', '1:b', '2:again', '3:f']);
   });
 });
@@ -495,6 +542,52 @@ test.describe('Accept: text/markdown routes', () => {
       fr: { prefix: '/docs/fr' },
     });
     expect(simulate(extra, '/docs/fr', md).dest).toBe('/docs/fr.md');
+  });
+});
+
+test.describe('locale 404 routes', () => {
+  const adapter = [
+    { src: '^/_astro/.*$', continue: true },
+    { handle: 'filesystem' },
+    { src: '^/tina-island/([^/]+?)/?$', dest: '_render' },
+    { src: '^/.*$', dest: '/404.html', status: 404 },
+  ];
+  const text = JSON.stringify({ version: 3, routes: adapter });
+  const notFound = (config: string, path: string) => {
+    const routes = JSON.parse(config).routes as VercelRoute[];
+    const after = routes.slice(
+      routes.findIndex((r) => r.handle === 'filesystem') + 1
+    );
+    return after.find((r) => r.src && new RegExp(r.src).test(path))?.dest;
+  };
+
+  test('a missing URL gets its locale 404, other paths the default', () => {
+    const config = addNotFoundRoutes(text);
+    expect(notFound(config, '/docs/zh/nope')).toBe('/docs/zh/404/index.html');
+    expect(notFound(config, '/docs/zh')).toBe('/docs/zh/404/index.html');
+    expect(notFound(config, '/docs/nope')).toBe('/404.html');
+    expect(notFound(config, '/docs/zh-guide')).toBe('/404.html');
+    expect(notFound(config, '/tina-island/doc')).toBe('_render');
+  });
+
+  test('inserts before the catch-all only, is idempotent, rejects other shapes', () => {
+    const once = addNotFoundRoutes(text);
+    const routes = JSON.parse(once).routes as VercelRoute[];
+    expect(routes.slice(0, 3)).toEqual(adapter.slice(0, 3));
+    expect(routes.slice(3, -1)).toEqual(notFoundRoutes());
+    expect(routes.at(-1)).toEqual(adapter.at(-1));
+    expect(addNotFoundRoutes(once)).toBe(once);
+    expect(() => addNotFoundRoutes('{"routes":[]}')).toThrow('catch-all');
+  });
+
+  test('every non-default locale gets a route', () => {
+    expect(
+      notFoundRoutes({
+        en: { prefix: '/docs' },
+        zh: { prefix: '/docs/zh' },
+        fr: { prefix: '/docs/fr' },
+      }).map((r) => r.dest)
+    ).toEqual(['/docs/zh/404/index.html', '/docs/fr/404/index.html']);
   });
 });
 
@@ -866,5 +959,49 @@ test.describe('site colours', () => {
     const { css: out } = css({ siteColors: { primaryStart: '#7C3AED' } });
     expect(out).toContain('--brand-primary-gradient-start:#7C3AED');
     expect(out).toContain('--brand-primary-gradient-end:#7C3AED');
+  });
+});
+
+test.describe('site URL', () => {
+  test('a missing or local site URL warns at build, a real one does not', () => {
+    expect(siteUrlWarning(undefined)).toMatch(/No site URL is set/);
+    expect(siteUrlWarning('http://localhost:4321')).toMatch(/localhost:4321/);
+    expect(siteUrlWarning('http://127.0.0.1:8080')).toMatch(/SITE_URL/);
+    expect(siteUrlWarning('https://docs.example.com')).toBeUndefined();
+  });
+
+  test('robots.txt points at the sitemap, or leaves the line out with no site', () => {
+    expect(robotsTxt(new URL('https://docs.example.com'))).toBe(
+      'User-agent: *\nAllow: /\n\nSitemap: https://docs.example.com/sitemap-index.xml\n'
+    );
+    expect(robotsTxt(undefined)).toBe('User-agent: *\nAllow: /\n');
+  });
+});
+
+test.describe('server runtime dependencies', () => {
+  const server = 'dist/server';
+
+  // A Node host may install with `pnpm install --prod`, so every package the
+  // built server imports must be in `dependencies`, not `devDependencies`.
+  test('every package the built server imports is a dependency', () => {
+    test.skip(!existsSync(server), 'needs a build');
+    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8'));
+    const staticImport = /^import\s(?:[^;]*?\sfrom\s*)?["']([^"']+)["']/gm;
+    const packages = new Set<string>();
+    for (const file of readdirSync(server, { recursive: true }) as string[]) {
+      if (!file.endsWith('.mjs')) continue;
+      const code = readFileSync(join(server, file), 'utf8');
+      for (const [, spec] of code.matchAll(staticImport)) {
+        if (/^(\.|\/|node:|astro:|virtual:)/.test(spec)) continue;
+        if (builtinModules.includes(spec)) continue;
+        const parts = spec.split('/');
+        packages.add(
+          spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]
+        );
+      }
+    }
+    expect(packages.size).toBeGreaterThan(0);
+    const missing = [...packages].filter((name) => !dependencies[name]);
+    expect(missing).toEqual([]);
   });
 });

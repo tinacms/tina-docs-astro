@@ -4,7 +4,7 @@ import type { EndpointPage } from './api-pages';
 import { endpointTitle } from './api-schema';
 import { docToMarkdown } from './markdown';
 import { type Locale, locales } from './locales';
-import { isSafeRelativePath, slugOf, slugOfUrl } from './routes';
+import { slugOf, slugOfUrl } from './routes';
 import { apiPages, docPathsByLocale } from './site';
 
 type Props = { relativePath?: string; page?: EndpointPage };
@@ -16,7 +16,7 @@ type Props = { relativePath?: string; page?: EndpointPage };
  */
 export async function markdownPaths(locale: Locale) {
   const paths = (await docPathsByLocale())[locale];
-  const docs = paths.filter(isSafeRelativePath).map((relativePath) => ({
+  const docs = paths.map((relativePath) => ({
     params: { slug: slugOf(relativePath) || 'index' },
     props: { relativePath, page: undefined } as Props,
   }));

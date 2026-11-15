@@ -22,6 +22,21 @@ export const isSafeSlug = (slug: string) =>
 export const isSafeRelativePath = (relativePath: string) =>
   /\.mdx$/.test(relativePath) && isSafeSlug(relativePath.slice(0, -4));
 
+/**
+ * Fails for doc files a page URL can't be made from, naming each one. Skipping
+ * them would leave nav and prev/next links pointing at pages that don't exist.
+ */
+export function assertDocPaths(dir: string, relativePaths: string[]) {
+  const unsafe = relativePaths.filter((path) => !isSafeRelativePath(path));
+  if (unsafe.length) {
+    throw new Error(
+      `Doc file names may only use letters, numbers, "-" and "_", and must end in .mdx. Rename: ${unsafe
+        .map((path) => `${dir}/${path}`)
+        .join(', ')}`
+    );
+  }
+}
+
 export const localeOfPath = (pathname: string): Locale => {
   for (const key of Object.keys(locales) as Locale[]) {
     if (key === defaultLocale) continue;

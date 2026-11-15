@@ -1,7 +1,7 @@
 import { assertApiEmbeds, resolveEmbed, withApiContext } from './api-embeds';
 import { endpointMarkdown } from './api-markdown';
 import type { ApiSchema } from './api-schema';
-import { fileTreeRows } from './file-tree';
+import { type FileNode, fileTree } from './file-tree';
 import { fence } from './markdown-fence';
 
 type Node = {
@@ -103,6 +103,10 @@ function table(node: Node): string {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const richText = (value: unknown) => blocks(kids(value));
+/** The tree's rows in page order, parents before their children. */
+const flattenFileTree = (nodes: FileNode[]): FileNode[] =>
+  nodes.flatMap((node) => [node, ...flattenFileTree(node.children)]);
+
 const arr = (value: unknown) =>
   Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
 
@@ -147,7 +151,7 @@ function embed(name: string, props: Record<string, unknown>): string {
       // The same tree the page shows: two spaces per level, folders end in `/`.
       return (
         fence(
-          fileTreeRows(arr(props.fileStructure))
+          flattenFileTree(fileTree(arr(props.fileStructure)))
             .map(
               (row) =>
                 `${'  '.repeat(row.level)}${row.name}${row.isFolder ? '/' : ''}`

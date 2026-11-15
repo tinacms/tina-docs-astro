@@ -43,7 +43,7 @@ const lineMark = {
     <div data-copy-root class="z-10 flex h-full flex-col overflow-auto bg-neutral-background py-0 lg:w-2/3">
       <div data-tina-field="" class="flex h-full w-full items-center justify-between border-b border-neutral-border-subtle">
         <span class="flex items-center gap-1 whitespace-nowrap px-6 py-[8px] text-base leading-tight font-medium text-neutral-text">{lang || 'typescript'}</span>
-        <button type="button" data-copy aria-label="Copy code" class="mr-2 flex cursor-pointer items-center rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="size-4" /><span data-copy-text class="sr-only">Copy</span></button>
+        <button type="button" data-copy data-pagefind-ignore aria-label="Copy code" class="mr-2 flex cursor-pointer items-center rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="size-4" /><span data-copy-text class="sr-only">Copy</span></button>
       </div>
       <div class="embed-code text-sm"><Code code={code.replaceAll('�', ' ')} lang={(lang || 'typescript') as 'typescript'} themes={codeThemes} defaultColor={false} transformers={[...codeTransformers, lineMark]} /></div>
     </div>

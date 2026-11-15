@@ -3,16 +3,18 @@ import type { Toc } from '../../lib/rich-text';
 
 interface Props {
   toc: Toc;
+  /** Text of the first entry, which links to the top of the page. */
+  overview: string;
 }
 
-const { toc } = Astro.props;
+const { toc, overview } = Astro.props;
 ---
 {toc.length > 0 && (
   <div class="mb-[-0.375rem] flex-auto whitespace-normal break-words pt-6 leading-5" data-toc>
     <div class="toc-mask max-h-[70vh] py-2 2xl:max-h-[75vh]">
       <div class="toc-item group flex gap-2 font-light" data-active data-toc-top>
         <div class="border-r border-neutral-border-subtle group-hover:border-neutral-border group-data-[active]:border-[color:var(--toc-active,var(--brand-primary))]"></div>
-        <a href="#" class="py-1.5 pl-2 text-[color:var(--toc-inactive,var(--neutral-text-secondary))] group-hover:text-neutral-text group-data-[active]:text-[color:var(--toc-active,var(--brand-primary))]">Overview</a>
+        <a href="#" class="py-1.5 pl-2 text-[color:var(--toc-inactive,var(--neutral-text-secondary))] group-hover:text-neutral-text group-data-[active]:text-[color:var(--toc-active,var(--brand-primary))]">{overview}</a>
       </div>
       {toc.map((entry) => (
         <div class="toc-item group flex gap-2 font-light" data-toc-id={entry.id}>
