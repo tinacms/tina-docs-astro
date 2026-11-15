@@ -2,11 +2,11 @@
 import ApiEndpointPage from '../../../components/ApiEndpointPage.astro';
 import DocPage from '../../../components/DocPage.astro';
 import { apiPages, docPathsByLocale } from '../../../lib/site';
-import { isSafeRelativePath, slugOf, slugOfUrl } from '../../../lib/routes';
+import { slugOf, slugOfUrl } from '../../../lib/routes';
 
 export async function getStaticPaths() {
   const paths = (await docPathsByLocale()).zh;
-  const docs = paths.filter(isSafeRelativePath).map((relativePath) => ({
+  const docs = paths.map((relativePath) => ({
     params: { slug: slugOf(relativePath) || undefined },
     props: { relativePath, page: undefined },
   }));

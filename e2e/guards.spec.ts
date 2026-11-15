@@ -1,4 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -20,6 +27,7 @@ import {
   negotiationRoutes,
 } from '../src/lib/negotiation';
 import { isLocalPath } from '../src/lib/redirects';
+import { assertDocPaths } from '../src/lib/routes';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
 import { robotsTxt, siteUrlWarning } from '../src/lib/site-url';
@@ -76,6 +84,22 @@ test.describe('build guards', () => {
       'missing page: /docs/gone'
     );
     expect(() => assertNavTargets(tree, new Set(['/docs/gone']))).not.toThrow();
+  });
+
+  test('a doc file name no page URL can be made from fails the build', () => {
+    const dir = 'content/docs';
+    expect(() =>
+      assertDocPaths(dir, ['index.mdx', 'guides/a_b-1.mdx', 'zh/文档.mdx'])
+    ).not.toThrow();
+    for (const bad of [
+      'guides/release notes v2.0.mdx',
+      'guides/a.b.mdx',
+      'guides/page.md',
+    ]) {
+      expect(() => assertDocPaths(dir, ['index.mdx', bad])).toThrow(
+        `Rename: ${dir}/${bad}`
+      );
+    }
   });
 
   test('every page picker in a navigation collection names only its own docs collection', () => {
@@ -733,5 +757,33 @@ test.describe('site URL', () => {
       'User-agent: *\nAllow: /\n\nSitemap: https://docs.example.com/sitemap-index.xml\n'
     );
     expect(robotsTxt(undefined)).toBe('User-agent: *\nAllow: /\n');
+  });
+});
+
+test.describe('server runtime dependencies', () => {
+  const server = 'dist/server';
+
+  // A Node host may install with `pnpm install --prod`, so every package the
+  // built server imports must be in `dependencies`, not `devDependencies`.
+  test('every package the built server imports is a dependency', () => {
+    test.skip(!existsSync(server), 'needs a build');
+    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8'));
+    const staticImport = /^import\s(?:[^;]*?\sfrom\s*)?["']([^"']+)["']/gm;
+    const packages = new Set<string>();
+    for (const file of readdirSync(server, { recursive: true }) as string[]) {
+      if (!file.endsWith('.mjs')) continue;
+      const code = readFileSync(join(server, file), 'utf8');
+      for (const [, spec] of code.matchAll(staticImport)) {
+        if (/^(\.|\/|node:|astro:|virtual:)/.test(spec)) continue;
+        if (builtinModules.includes(spec)) continue;
+        const parts = spec.split('/');
+        packages.add(
+          spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]
+        );
+      }
+    }
+    expect(packages.size).toBeGreaterThan(0);
+    const missing = [...packages].filter((name) => !dependencies[name]);
+    expect(missing).toEqual([]);
   });
 });
