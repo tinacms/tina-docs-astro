@@ -629,8 +629,14 @@ mark {
   font-weight: bold;
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+/* The open mobile menu is a modal dialog; keep the page behind it from scrolling. */
+html:has(#mobile-nav[open]) {
+  overflow: hidden;
 }
 body {
   color: var(--neutral-text);

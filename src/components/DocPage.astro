@@ -129,7 +129,7 @@ const lastEdited = doc.last_edited
       <DocBody doc={data} markdownUrl={markdownUrl} locale={locale} schemas={schemas} />
     </TinaIsland>
     {lastUpdated ? (
-      <div data-last-updated data-pagefind-ignore class="text-sm text-slate-500">
+      <div data-last-updated data-pagefind-ignore class="text-sm text-neutral-text-secondary">
         {templateParts(t.lastUpdatedBy).map((part) =>
           part.slot === 'author' ? <strong>{lastUpdated.author}</strong>
           : part.slot === 'time' ? <time datetime={lastUpdated.updatedAt}>{relativeTime(lastUpdated.updatedAt, undefined, { locale: t.dateLocale, justNow: t.justNow })}</time>
@@ -144,6 +144,6 @@ const lastEdited = doc.last_edited
         >{t.seeHistory}</a>
       </div>
     ) : lastEdited && (
-      <span data-pagefind-ignore class="text-md font-body font-light text-slate-500">{t.lastEdited.replace('{date}', lastEdited)}</span>
+      <span data-pagefind-ignore class="text-md font-body font-light text-neutral-text-secondary">{t.lastEdited.replace('{date}', lastEdited)}</span>
     )}
 </DocShell>
