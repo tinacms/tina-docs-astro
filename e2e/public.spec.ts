@@ -323,13 +323,42 @@ test('a search result opens at the matching section', async ({ page }) => {
 test('locale pages declare lang, hreflang and canonical', async ({ page }) => {
   await page.goto('/docs/zh/guides/embeds');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
-  await expect(
-    page.locator('link[rel="alternate"][hreflang="en"]')
-  ).toHaveAttribute('href', '/docs/guides/embeds');
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    /\/docs\/zh\/guides\/embeds$/
-  );
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute('href');
+  expect(canonical).toMatch(/^https?:\/\/[^/]+\/docs\/zh\/guides\/embeds$/);
+  const origin = new URL(canonical ?? '').origin;
+  const hreflang = (lang: string) =>
+    page
+      .locator(`link[rel="alternate"][hreflang="${lang}"]`)
+      .getAttribute('href');
+  // Absolute, on the canonical's origin, with x-default on the English page.
+  expect(await hreflang('zh')).toBe(canonical);
+  expect(await hreflang('en')).toBe(`${origin}/docs/guides/embeds`);
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+  await page.goto('/docs/guides/embeds');
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+});
+
+test("sitemap URLs match each page's canonical, with no trailing slash", async ({
+  request,
+}) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  expect(locs.length).toBeGreaterThan(0);
+  for (const loc of locs) expect(loc).not.toMatch(/\/$/);
+  const docsLocs = locs.filter((loc) => new URL(loc).pathname !== '/');
+  for (const loc of docsLocs) {
+    const { pathname } = new URL(loc);
+    const response = await request.get(pathname, { maxRedirects: 0 });
+    expect(response.status(), pathname).toBe(200);
+    const canonical = (await response.text()).match(
+      /<link rel="canonical" href="([^"]*)"/
+    )?.[1];
+    // The fixture page with its own canonicalUrl is the only exception.
+    if (pathname !== '/docs/guides/search')
+      expect(canonical, pathname).toBe(loc);
+  }
 });
 
 test('missing translation and unknown alias return 404', async ({

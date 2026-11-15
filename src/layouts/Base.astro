@@ -61,6 +61,13 @@ const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
 // og:url and og:type describe a page, so they need an absolute canonical URL.
 const pageUrl =
   canonical && /^https?:\/\//.test(canonical) ? canonical : undefined;
+// hreflang needs absolute URLs (relative only when no site is set), plus an
+// x-default on the default locale's page for readers whose language has none.
+const hreflangs = localeKeys
+  .filter((key) => alternates[key])
+  .map((key) => [key, `${siteUrl}${alternates[key]}`]);
+const fallback = alternates[defaultLocale];
+if (fallback) hreflangs.push(['x-default', `${siteUrl}${fallback}`]);
 ---
 <!doctype html>
 <html lang={locale} class={`theme-${theme}`}>
@@ -83,8 +90,8 @@ const pageUrl =
     {twitterSite && <meta name="twitter:site" content={twitterSite} />}
     {canonical && <link rel="canonical" href={canonical} />}
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
-    {localeKeys.filter((key) => alternates[key]).map((key) => (
-      <link rel="alternate" hreflang={key} href={alternates[key]} />
+    {hreflangs.map(([lang, href]) => (
+      <link rel="alternate" hreflang={lang} href={href} />
     ))}
     <meta data-pagefind-filter="locale[content]" content={locale} />
     {/* set:html is safe only because siteColorsCss writes nothing that fails its hex check. */}

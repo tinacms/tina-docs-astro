@@ -14,6 +14,7 @@ import {
   toRedirectsFile,
 } from './src/lib/redirects.ts';
 import { addNegotiationRoutesToFile } from './src/lib/negotiation.ts';
+import { siteUrlWarning } from './src/lib/site-url.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Test-only: E2E_CONTENT_ROOT points at a folder holding a `content/` tree.
@@ -25,6 +26,21 @@ const { siteUrl } = JSON.parse(
 );
 
 const onVercel = Boolean(process.env.VERCEL);
+// Blank means "no site": Astro rejects an empty string, and pages then emit
+// bare-path canonical, hreflang and OG image URLs.
+const site = process.env.SITE_URL || siteUrl || undefined;
+
+// Warns (never fails) on a build whose site URL is missing or local, so a
+// deploy without SITE_URL doesn't silently ship localhost URLs.
+const siteUrlCheck = () => ({
+  name: 'site-url-check',
+  hooks: {
+    'astro:config:setup': ({ command, logger }) => {
+      const warning = command === 'build' && siteUrlWarning(site);
+      if (warning) logger.warn(warning);
+    },
+  },
+});
 
 const redirectRules = () => ({
   name: 'redirect-rules',
@@ -54,16 +70,19 @@ const markdownNegotiation = () => ({
 });
 
 export default defineConfig({
-  // Blank means "no site": Astro rejects an empty string, and pages then emit
-  // bare-path canonical and OG image URLs.
-  site: process.env.SITE_URL || siteUrl || undefined,
+  site,
   output: 'static',
   devToolbar: { enabled: false },
   adapter: onVercel ? vercel() : node({ mode: 'standalone' }),
   redirects: toAstroRedirects(redirects),
   integrations: [
+    siteUrlCheck(),
     tina(),
-    sitemap(),
+    // Pages build to `<path>/index.html`, which the sitemap lists as `<path>/`;
+    // canonical, hreflang and nav links use `<path>`, so list that form.
+    sitemap({
+      serialize: (item) => ({ ...item, url: item.url.replace(/(.)\/$/, '$1') }),
+    }),
     redirectRules(),
     ...(onVercel ? [markdownNegotiation()] : []),
   ],
