@@ -227,15 +227,52 @@ const flash = (label: Element, text: string) => {
   }, 1500);
 };
 
-/** Hides the Copy menu panel, resets the toggle's aria-expanded, and returns focus to the toggle if it was inside the panel. */
-const closeCopyPanel = (menu: HTMLElement) => {
+/** Hides the Copy menu panel and resets the toggle's aria-expanded. By default focus returns to the toggle if it was inside the panel; `refocus` overrides that. */
+const closeCopyPanel = (menu: HTMLElement, refocus?: boolean) => {
   const panel = menu.querySelector<HTMLElement>('[data-copy-panel]');
   const toggle = menu.querySelector<HTMLElement>('[data-copy-toggle]');
   if (!panel) return;
   const hadFocus = panel.contains(document.activeElement);
   panel.hidden = true;
   toggle?.setAttribute('aria-expanded', 'false');
-  if (hadFocus) toggle?.focus();
+  if (refocus ?? hadFocus) toggle?.focus();
+};
+
+const openCopyMenus = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-copy-menu]')].filter(
+    (menu) => menu.querySelector('[data-copy-panel]:not([hidden])')
+  );
+
+// A click outside an open Copy menu closes it, leaving focus where the click put it.
+document.addEventListener('mousedown', (event) => {
+  for (const menu of openCopyMenus()) {
+    if (!menu.contains(event.target as Node)) closeCopyPanel(menu, false);
+  }
+});
+
+// Escape closes an open Copy menu; focus goes back to the toggle if it was in the menu.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  for (const menu of openCopyMenus()) {
+    closeCopyPanel(menu, menu.contains(document.activeElement));
+  }
+});
+
+/**
+ * Copies the page's Markdown. Safari only allows a clipboard write during the click, so the
+ * write starts now and the fetched text is handed to it as a promise. writeText is the
+ * fallback for browsers without ClipboardItem.
+ */
+const copyMarkdown = async (url: string) => {
+  const text = fetch(url).then((response) => {
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response.text();
+  });
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard.write) {
+    return navigator.clipboard.writeText(await text);
+  }
+  const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+  return navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
 };
 
 /** The LLM prompt needs an absolute .md URL, so the hrefs are built from the current origin each time the menu opens (a build-time localhost siteUrl can't leak). */
@@ -274,9 +311,7 @@ const handleCopyMenuClick = async (
   const page = target.closest<HTMLElement>('[data-copy-page]');
   if (!page) return;
   try {
-    const response = await fetch(page.dataset.copyPage ?? '');
-    if (!response.ok) return;
-    await navigator.clipboard.writeText(await response.text());
+    await copyMarkdown(page.dataset.copyPage ?? '');
     const label = menu.querySelector('[data-copy-label]');
     if (label) flash(label, 'Copy');
   } finally {
