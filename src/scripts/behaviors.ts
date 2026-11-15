@@ -31,15 +31,6 @@ type PagefindApi = {
 
 const root = document.documentElement;
 
-for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
-  toggle.addEventListener('click', () => {
-    const dark = root.classList.toggle('dark');
-    try {
-      localStorage.setItem('theme', dark ? 'dark' : 'light');
-    } catch {}
-  });
-}
-
 const themeSelect =
   document.querySelector<HTMLSelectElement>('[data-theme-name]');
 const activeTheme = [...root.classList]
@@ -57,67 +48,50 @@ themeSelect?.addEventListener('change', (event) => {
   } catch {}
 });
 
-const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
-const mobileNavOpen = document.querySelector<HTMLElement>(
-  '[data-mobile-nav-open]'
-);
+// The header is a Tina island: in the editor its HTML is replaced on every
+// edit, so its controls are looked up when used, never held from page load.
 const setMobileNav = (open: boolean) => {
+  const mobileNav = document.querySelector<HTMLElement>('#mobile-nav');
   if (!mobileNav) return;
   mobileNav.hidden = !open;
-  mobileNavOpen?.setAttribute('aria-expanded', String(open));
+  document
+    .querySelector('[data-mobile-nav-open]')
+    ?.setAttribute('aria-expanded', String(open));
 };
-mobileNavOpen?.addEventListener('click', () => setMobileNav(true));
-for (const closer of document.querySelectorAll('[data-mobile-nav-close]')) {
-  closer.addEventListener('click', () => setMobileNav(false));
-}
 
-const picker = document.querySelector<HTMLElement>('[data-tab-picker]');
-const pickerList = picker?.querySelector<HTMLElement>('[data-tab-picker-list]');
-picker
-  ?.querySelector('[data-tab-picker-toggle]')
-  ?.addEventListener('click', () => {
-    if (!pickerList) return;
-    pickerList.hidden = !pickerList.hidden;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.toggle('rotate-180', !pickerList.hidden);
+const setPickerOpen = (picker: Element, open: boolean) => {
+  const list = picker.querySelector<HTMLElement>('[data-tab-picker-list]');
+  if (list) list.hidden = !open;
+  picker
+    .querySelector('[data-tab-picker-toggle] svg')
+    ?.classList.toggle('rotate-180', open);
+};
+
+const chooseTab = (option: HTMLElement) => {
+  const index = option.dataset.tabOption;
+  for (const nav of document.querySelectorAll<HTMLElement>('[data-tab-nav]')) {
+    nav.hidden = nav.dataset.tabNav !== index;
+  }
+  const picker = option.closest('[data-tab-picker]');
+  if (!picker) return;
+  const label = picker.querySelector('[data-tab-picker-label]');
+  if (label) label.textContent = option.textContent;
+  setPickerOpen(picker, false);
+};
+
+const searchKey = /mac|iphone|ipad|ipod/i.test(navigator.userAgent)
+  ? null
+  : 'Ctrl + K';
+const labelSearchHint = () => {
+  const hint = document.querySelector('[data-search-hint]');
+  if (hint && searchKey) hint.textContent = searchKey;
+};
+labelSearchHint();
+const headerIsland = document.querySelector('header')?.parentElement;
+if (headerIsland && window.self !== window.top) {
+  new MutationObserver(labelSearchHint).observe(headerIsland, {
+    childList: true,
   });
-for (const option of picker?.querySelectorAll<HTMLElement>(
-  '[data-tab-option]'
-) ?? []) {
-  option.addEventListener('click', () => {
-    const index = option.dataset.tabOption;
-    for (const nav of document.querySelectorAll<HTMLElement>(
-      '[data-tab-nav]'
-    )) {
-      nav.hidden = nav.dataset.tabNav !== index;
-    }
-    const label = picker?.querySelector('[data-tab-picker-label]');
-    if (label) label.textContent = option.textContent;
-    if (pickerList) pickerList.hidden = true;
-    picker
-      ?.querySelector('[data-tab-picker-toggle] svg')
-      ?.classList.remove('rotate-180');
-  });
-}
-
-const kebab = document.querySelector<HTMLElement>('[data-kebab]');
-const kebabPanel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
-kebab?.querySelector('[data-kebab-toggle]')?.addEventListener('click', () => {
-  if (kebabPanel) kebabPanel.hidden = !kebabPanel.hidden;
-});
-document.addEventListener('mousedown', (event) => {
-  const target = event.target as Node;
-  if (kebabPanel && !kebab?.contains(target)) kebabPanel.hidden = true;
-  if (pickerList && !picker?.contains(target)) pickerList.hidden = true;
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') setMobileNav(false);
-});
-
-const searchHint = document.querySelector('[data-search-hint]');
-if (searchHint && !/mac|iphone|ipad|ipod/i.test(navigator.userAgent)) {
-  searchHint.textContent = 'Ctrl + K';
 }
 
 const dialog = document.querySelector<HTMLDialogElement>(
@@ -138,9 +112,44 @@ const openSearch = () => {
   dialog?.showModal();
   input?.focus();
 };
-document
-  .querySelector('[data-search-open]')
-  ?.addEventListener('click', openSearch);
+
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest('[data-theme-toggle]')) {
+    const dark = root.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+    } catch {}
+    return;
+  }
+  if (target.closest('[data-search-open]')) return openSearch();
+  if (target.closest('[data-mobile-nav-open]')) return setMobileNav(true);
+  if (target.closest('[data-mobile-nav-close]')) return setMobileNav(false);
+  const pickerToggle = target.closest('[data-tab-picker-toggle]');
+  const picker = pickerToggle?.closest('[data-tab-picker]');
+  if (picker) {
+    const list = picker.querySelector<HTMLElement>('[data-tab-picker-list]');
+    return setPickerOpen(picker, !!list?.hidden);
+  }
+  const option = target.closest<HTMLElement>('[data-tab-option]');
+  if (option) return chooseTab(option);
+  const kebabToggle = target.closest('[data-kebab-toggle]');
+  const panel = kebabToggle
+    ?.closest('[data-kebab]')
+    ?.querySelector<HTMLElement>('[data-kebab-panel]');
+  if (panel) panel.hidden = !panel.hidden;
+});
+document.addEventListener('mousedown', (event) => {
+  const target = event.target as Node;
+  const kebab = document.querySelector('[data-kebab]');
+  const panel = kebab?.querySelector<HTMLElement>('[data-kebab-panel]');
+  if (panel && !kebab?.contains(target)) panel.hidden = true;
+  const picker = document.querySelector('[data-tab-picker]');
+  if (picker && !picker.contains(target)) setPickerOpen(picker, false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setMobileNav(false);
+});
 document.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
   const shortcut =
