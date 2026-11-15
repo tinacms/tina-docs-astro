@@ -3,7 +3,7 @@ title: Path Management
 last_edited: '2025-07-30T04:27:09.275Z'
 ---
 
-TinaDocs utilizes **NextJS** to create your sitemap at build time.
+TinaDocs uses **Astro** to build every page, and the sitemap, at build time.
 
 By default, the relative URL is controlled by the filepath of each document, with one special case for the home route.
 
@@ -11,7 +11,7 @@ By default, the relative URL is controlled by the filepath of each document, wit
   body={<>
     With access to the code, static builds can be modified to select the path based on other factors, such as the navigation bar.
     
-    This is controlled in `/src/app/docs/[...slug]/page.tsx`.
+    This is controlled in `/src/pages/docs/[...slug].astro`.
   </>}
   variant="idea"
 />

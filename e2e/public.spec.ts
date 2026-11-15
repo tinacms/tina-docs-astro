@@ -177,6 +177,53 @@ test('choosing a Copy menu item closes the menu and resets its state', async ({
   await toggle.click();
   await panel.getByRole('button', { name: /Copy page/ }).click();
   await expectClosed();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/^# Embeds\n/);
+});
+
+test('Escape closes the Copy menu and returns focus to the toggle', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: /Copy page/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('a click outside the Copy menu closes it', async ({ page }) => {
+  await page.goto('/docs/guides/embeds');
+  const toggle = page.locator('[data-copy-toggle]');
+  const panel = page.locator('[data-copy-panel]');
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.locator('h1').click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the Copy page button has an accessible name on phones', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/docs/guides/embeds');
+  const button = page.locator(
+    '[data-copy-menu] > div:first-child > [data-copy-page]'
+  );
+  await expect(button).toHaveAccessibleName('Copy page');
+  const results = await new AxeBuilder({ page })
+    .include('[data-copy-menu]')
+    .withRules(['button-name'])
+    .analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
 test('docs page ships no bridge request, form payload, React or Monaco', async ({
@@ -228,16 +275,88 @@ test('search finds a known phrase in the current locale only', async ({
   await expect(page.locator('[data-search-status]')).toHaveText('没有找到结果');
 });
 
+test('search skips page chrome and the 404 page', async ({ page }) => {
+  await page.goto('/docs');
+  const pages = await page.evaluate(async () => {
+    // A variable keeps `astro check` from resolving the path, which only
+    // exists after a build.
+    const pagefindUrl = '/pagefind/pagefind.js';
+    const pagefind = await import(/* @vite-ignore */ pagefindUrl);
+    const { results } = await pagefind.search(null);
+    return Promise.all(
+      results.map(async (result: { data: () => Promise<unknown> }) => {
+        const { url, content } = (await result.data()) as {
+          url: string;
+          content: string;
+        };
+        return { url, content };
+      })
+    );
+  });
+  expect(pages.length).toBeGreaterThan(5);
+  expect(pages.map((p) => p.url)).not.toContainEqual(
+    expect.stringContaining('404')
+  );
+  // The Copy menu is on every docs page but isn't content.
+  for (const { url, content } of pages) {
+    expect(content, url).not.toContain('Open in ChatGPT');
+    expect(content, url).not.toContain('Copy page as Markdown');
+  }
+});
+
+test('a search result opens at the matching section', async ({ page }) => {
+  await page.goto('/docs');
+  await page.getByRole('button', { name: /search/i }).click();
+  await page.getByLabel('Search query').fill('results are filtered');
+  const result = page.locator('[data-search-results] a').first();
+  await expect(result).toHaveAttribute(
+    'href',
+    '/docs/guides/search/#per-locale'
+  );
+  await result.click();
+  await expect(page).toHaveURL(/\/docs\/guides\/search\/?#per-locale$/);
+  await expect(page.locator('#per-locale')).toBeInViewport();
+});
+
 test('locale pages declare lang, hreflang and canonical', async ({ page }) => {
   await page.goto('/docs/zh/guides/embeds');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
-  await expect(
-    page.locator('link[rel="alternate"][hreflang="en"]')
-  ).toHaveAttribute('href', '/docs/guides/embeds');
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    /\/docs\/zh\/guides\/embeds$/
-  );
+  const canonical = await page
+    .locator('link[rel="canonical"]')
+    .getAttribute('href');
+  expect(canonical).toMatch(/^https?:\/\/[^/]+\/docs\/zh\/guides\/embeds$/);
+  const origin = new URL(canonical ?? '').origin;
+  const hreflang = (lang: string) =>
+    page
+      .locator(`link[rel="alternate"][hreflang="${lang}"]`)
+      .getAttribute('href');
+  // Absolute, on the canonical's origin, with x-default on the English page.
+  expect(await hreflang('zh')).toBe(canonical);
+  expect(await hreflang('en')).toBe(`${origin}/docs/guides/embeds`);
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+  await page.goto('/docs/guides/embeds');
+  expect(await hreflang('x-default')).toBe(`${origin}/docs/guides/embeds`);
+});
+
+test("sitemap URLs match each page's canonical, with no trailing slash", async ({
+  request,
+}) => {
+  const sitemap = await (await request.get('/sitemap-0.xml')).text();
+  const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  expect(locs.length).toBeGreaterThan(0);
+  for (const loc of locs) expect(loc).not.toMatch(/\/$/);
+  const docsLocs = locs.filter((loc) => new URL(loc).pathname !== '/');
+  for (const loc of docsLocs) {
+    const { pathname } = new URL(loc);
+    const response = await request.get(pathname, { maxRedirects: 0 });
+    expect(response.status(), pathname).toBe(200);
+    const canonical = (await response.text()).match(
+      /<link rel="canonical" href="([^"]*)"/
+    )?.[1];
+    // The fixture page with its own canonicalUrl is the only exception.
+    if (pathname !== '/docs/guides/search')
+      expect(canonical, pathname).toBe(loc);
+  }
 });
 
 test('missing translation and unknown alias return 404', async ({
@@ -288,7 +407,7 @@ test('every docs page is available as Markdown', async ({ request }) => {
   const urls = [...sitemap.matchAll(/<loc>[^<]*?(\/docs[^<]*)<\/loc>/g)].map(
     (m) => m[1].replace(/\/$/, '')
   );
-  expect(urls).toHaveLength(19);
+  expect(urls).toHaveLength(20);
   for (const url of urls) {
     const path =
       url === '/docs'
@@ -308,6 +427,122 @@ test('headings get unique ids, including non-Latin ones', async ({ page }) => {
     .locator('main h2')
     .evaluateAll((els) => els.map((el) => el.id));
   expect(ids).toEqual(['中文标题', '中文标题-1']);
+});
+
+test('headings named like layout ids leave the skip link, menu and theme label alone', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/headings');
+  const ids = await page
+    .locator('[id]')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  const headings = await page
+    .locator('main h2')
+    .evaluateAll((els) => els.map((el) => el.id));
+  expect(headings).toEqual([
+    'content-1',
+    'mobile-nav-1',
+    'theme-name-1',
+    'read-the-installation-guide-first',
+    'content-2',
+  ]);
+  // The contents list links to the same ids the headings carry.
+  const tocLinks = await page
+    .locator('[data-toc-id] a')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+  expect(tocLinks).toEqual(headings.map((id) => `#${id}`));
+
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'Skip to content' })
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#content$/);
+  await expect(page.locator(':target')).toHaveJSProperty('tagName', 'MAIN');
+
+  await expect(page.getByLabel('Theme', { exact: true })).toHaveJSProperty(
+    'tagName',
+    'SELECT'
+  );
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Close navigation' })
+  ).toBeVisible();
+});
+
+test('a heading with a link in it renders no nested links', async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get('/docs/guides/headings')).text();
+  let depth = 0;
+  let deepest = 0;
+  for (const [tag] of html.matchAll(/<a[\s>]|<\/a>/g)) {
+    depth += tag === '</a>' ? -1 : 1;
+    deepest = Math.max(deepest, depth);
+  }
+  expect(deepest).toBe(1);
+
+  await page.goto('/docs/guides/headings');
+  const heading = page.locator('main h2#read-the-installation-guide-first');
+  await expect(heading).toHaveText('Read the installation guide first');
+  await expect(heading.getByRole('link')).toHaveAttribute(
+    'href',
+    '/docs/getting-started/installation'
+  );
+  await expect(
+    page.getByRole('link', {
+      name: 'Section titled “Read the installation guide first”',
+    })
+  ).toHaveAttribute('href', '#read-the-installation-guide-first');
+});
+
+/** Resolves once the page has stopped scrolling for a moment. */
+const scrollSettled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = -1;
+        const check = () => {
+          if (window.scrollY === last) return resolve();
+          last = window.scrollY;
+          setTimeout(check, 300);
+        };
+        check();
+      })
+  );
+
+// The page ends with two short sections, so neither heading can scroll to the top.
+test('a clicked table of contents item stays active after its scroll', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/editing-content');
+  const toc = page.locator('[data-toc]');
+  await toc.locator('a[href="#rebuild-after-saving"]').click();
+  await scrollSettled(page);
+  await expect(toc.locator('.toc-item[data-active]')).toHaveAttribute(
+    'data-toc-id',
+    'rebuild-after-saving'
+  );
+});
+
+test('the last table of contents item is active at the bottom of the page', async ({
+  page,
+}) => {
+  await page.goto('/docs/getting-started/editing-content');
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant',
+    })
+  );
+  await scrollSettled(page);
+  await expect(
+    page.locator('[data-toc] .toc-item[data-active]')
+  ).toHaveAttribute('data-toc-id', 'rebuild-after-saving-1');
 });
 
 test('accordion, tabs and search dialog work by keyboard', async ({ page }) => {
@@ -357,6 +592,22 @@ test('theme is set before first paint', async ({ browser }) => {
   await context.close();
 });
 
+test('the header theme toggle flips the theme and remembers it', async ({
+  page,
+}) => {
+  await page.goto('/docs');
+  const isDark = () =>
+    page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const dark = await isDark();
+  const toggle = page.locator('header [data-theme-toggle]');
+  await toggle.click();
+  await expect.poll(isDark).toBe(!dark);
+  await page.reload();
+  expect(await isDark()).toBe(!dark);
+  await toggle.click();
+  await expect.poll(isDark).toBe(dark);
+});
+
 test('a folder index page and its nested sidebar link resolve', async ({
   page,
   request,
@@ -398,7 +649,7 @@ test('every image on the fixture pages loads', async ({ page, request }) => {
     ),
     '/this-page-does-not-exist',
   ];
-  expect(pages).toHaveLength(20);
+  expect(pages).toHaveLength(21);
   const sources = new Set<string>();
   const undecodable = new Set<string>();
   for (const path of pages) {

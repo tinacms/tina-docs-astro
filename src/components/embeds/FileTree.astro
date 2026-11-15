@@ -9,10 +9,13 @@ interface Props {
 }
 
 const nodes = Astro.props.nodes ?? fileTree(Astro.props.entries ?? []);
-const row = 'flex items-center gap-1 rounded py-0.5 hover:bg-neutral-background-secondary';
+const row =
+  'flex items-center gap-1 rounded py-0.5 hover:bg-neutral-background-secondary';
 const indent = (level: number) => `padding-left:${level * 1.25}rem`;
-const name = (node: FileNode) =>
-  ['whitespace-nowrap pr-2 text-neutral-text', node.isFolder && 'font-medium'];
+const name = (node: FileNode) => [
+  'whitespace-nowrap pr-2 text-neutral-text',
+  node.isFolder && 'font-medium',
+];
 ---
 {nodes.map((node) =>
   node.isFolder && node.children.length > 0 ? (

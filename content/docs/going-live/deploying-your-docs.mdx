@@ -9,16 +9,16 @@ Once you've set up your TinaDocs site locally and configured TinaCloud, the next
 
 Before deploying, ensure you have:
 
-1. A TinaCloud project set up (see [Setting Up TinaCloud](/docs/tinacloud/overview))
+1. A TinaCloud project set up (see [Going to Production with TinaCloud](https://tina.io/docs/tinacloud/overview))
 2. Your repository fully configured with TinaCMS
-3. Environment variables for `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN`
+3. Values for the `TINA_CLIENT_ID` and `TINA_TOKEN` environment variables
 
 ### Setting Up Environment Variables
 
 For your deployment to work correctly, you must set the following environment variables on your hosting provider:
 
-```javascript
-NEXT_PUBLIC_TINA_CLIENT_ID=<your-client-id>
+```bash
+TINA_CLIENT_ID=<your-client-id>
 TINA_TOKEN=<your-read-only-token>
 ```
 
@@ -27,19 +27,24 @@ You can find these values in your TinaCloud dashboard:
 * Client ID: In the "Overview" tab of your project
 * Token: In the "Tokens" tab of your project
 
+Two optional variables are also read at build time:
+
+* `SITE_URL`: the public origin, such as `https://docs.example.com`, used for the sitemap, canonical links and social images
+* `GITHUB_BRANCH`: the branch TinaCloud reads content from, when your host doesn't set one (Vercel and Netlify do)
+
 ### Configuring Your Build Command
 
-To ensure the TinaCMS admin interface is built alongside your site, your build command should run `tinacms build` before your site's build command:
+The `build` script in `package.json` builds the TinaCMS admin, then the Astro site, then the search index:
 
 ```bash
-tinacms build && next build
+pnpm build
 ```
 
-This creates the admin interface at `/admin/index.html` in your final build.
+This runs `tinacms build && astro build && node scripts/pagefind.mjs`, and creates the admin interface at `/admin/index.html` in your final build.
 
 ### Deploying to Vercel (Recommended)
 
-Vercel is the recommended hosting provider for TinaDocs sites due to its seamless integration with Next.js.
+Vercel is the recommended hosting provider. On Vercel the build uses the Vercel adapter, so the pages are served as static files and the route that powers live editing runs as a function.
 
 #### Step 1: Connect Your Repository
 
@@ -52,12 +57,9 @@ Vercel is the recommended hosting provider for TinaDocs sites due to its seamles
 
 In the configuration screen:
 
-1. Leave the framework preset as "Next.js"
-2. Modify the build command if needed:
-   * If your package.json has a build script like `"build": "tinacms build && next build"`, you can leave the default setting
-   * Otherwise, set the build command to: `tinacms build && next build`
-
-<imageEmbed image={{ src: "/img/docs-assets/vercel-build-settings.png", alt: "Vercel build settings configuration for a Next.js project with TinaCMS", width: 1608, height: 1140 }} caption="Vercel Build Settings" />
+1. Leave the framework preset as "Astro"
+2. Leave the build command as it is: `vercel.json` in the project sets it to `pnpm build`
+3. Use Node.js 22 or 24
 
 #### Step 3: Set Environment Variables
 
@@ -65,9 +67,9 @@ Add your TinaCMS environment variables:
 
 1. Expand the "Environment Variables" section
 2. Add the following variables:
-   * `NEXT_PUBLIC_TINA_CLIENT_ID` = Your TinaCloud Client ID
+   * `TINA_CLIENT_ID` = Your TinaCloud Client ID
    * `TINA_TOKEN` = Your TinaCloud Read-Only Token
-3. Add any other environment variables your project requires
+3. Add any other environment variables your project requires, such as `SITE_URL`
 
 #### Step 4: Deploy
 
@@ -83,19 +85,38 @@ For production branch settings:
 
 ### Other Deployment Options
 
+Outside Vercel the build writes the static site to `dist/client` and a Node server to `dist/server`.
+
+#### Node.js host
+
+1. Set the build command to `pnpm build`
+2. Start the site with `node dist/server/entry.mjs`
+3. Add the TinaCMS environment variables
+
+A Node host serves the live editing route, so `/admin` can edit the deployed pages.
+
 #### Netlify
 
 1. Connect your GitHub repository to Netlify
-2. Set the build command to: `tinacms build && next build`
-3. Set the publish directory to: `out` (for static export) or `.next` (for server rendering)
+2. Set the build command to: `pnpm build`
+3. Set the publish directory to: `dist/client`
 4. Add the TinaCMS environment variables in the Netlify dashboard
 
 #### GitHub Pages
 
 1. Create a GitHub workflow file (`.github/workflows/deploy.yml`)
 2. Configure the workflow to set environment variables
-3. Use the `tinacms build && next build` command
-4. Set up GitHub Pages to deploy from your build output
+3. Use the `pnpm build` command
+4. Deploy the `dist/client` folder
+
+The site must be served from the root of a domain, so use a custom domain or a user or organization site. Hosting under a sub-path such as `/my-repo` is not supported.
+
+<Callout
+  body={<>
+    Static hosts like Netlify and GitHub Pages serve the public site only. Editing in `/admin` needs the live editing route, which runs on Vercel or a Node host.
+  </>}
+  variant="info"
+/>
 
 ### Testing Your Deployment
 
@@ -103,7 +124,7 @@ After deploying, verify that:
 
 1. Your site is accessible at your domain
 2. The TinaCMS admin interface works at `/admin/index.html`
-3. You can log in and make edits that are saved to your repository
+3. On Vercel or a Node host, you can log in and make edits that are saved to your repository
 
 ### Troubleshooting
 
@@ -111,7 +132,7 @@ If you encounter issues:
 
 * **Admin page not found**: Ensure your build command includes `tinacms build`
 * **Authentication failures**: Check that your environment variables are correctly set
-* **Content not updating**: Verify your TinaCloud project has the correct site URL configured
-* **Branch issues**: Ensure your branch configuration in `tina/config.js` is correct
+* **Content not updating**: Verify your TinaCloud project has the correct site URL configured, and that a new build ran after the change
+* **Branch issues**: Ensure the branch in `tina/config.tsx` (from `GITHUB_BRANCH` or your host's branch variable) is correct
 
-For more details, visit the [official TinaCMS deployment documentation](/docs/tinacloud/deployment-options/vercel).
+For more details, visit the [official TinaCMS guide to deploying on Vercel](https://tina.io/docs/tinacloud/deployment-options/vercel).
