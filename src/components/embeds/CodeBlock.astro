@@ -18,8 +18,8 @@ const { value, lang } = Astro.props;
   </div>
 ) : (
 <div data-copy-root class="group relative my-2 w-full">
-  <span data-pagefind-ignore class="absolute top-0 right-0 z-10 px-4 py-1 font-mono text-xs text-neutral-text-secondary transition-opacity duration-200 group-hover:pointer-events-none group-hover:opacity-0">{lang || 'text'}</span>
-  <button type="button" data-copy data-pagefind-ignore aria-label="Copy code" class="absolute top-0 right-0 z-10 mx-2 my-1 flex cursor-pointer items-center gap-1 rounded px-2 py-1 font-mono text-xs text-neutral-text-secondary opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus:opacity-100"><Icon name="copy" class="size-4" /><span data-copy-text>Copy</span></button>
+  <span data-pagefind-ignore class="absolute top-0 right-0 z-10 px-4 py-1 font-mono text-xs text-neutral-text-secondary transition-opacity duration-200 group-hover:pointer-events-none group-hover:opacity-0 [@media(hover:none)]:hidden">{lang || 'text'}</span>
+  <button type="button" data-copy data-pagefind-ignore aria-label="Copy code" class="absolute top-0 right-0 z-10 mx-2 my-1 flex cursor-pointer items-center gap-1 rounded px-2 py-1 font-mono text-xs text-neutral-text-secondary opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"><Icon name="copy" class="size-4" /><span data-copy-text>Copy</span></button>
   <Code code={value.replaceAll('�', ' ')} lang={(lang || 'text') as ComponentProps<typeof Code>['lang']} themes={codeThemes} defaultColor={false} transformers={codeTransformers} />
 </div>
 )}

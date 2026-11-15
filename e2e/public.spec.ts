@@ -1331,6 +1331,107 @@ test('a site with no custom colours ships no colour override', async ({
   await expect(page.locator('style[data-site-colors]')).toHaveCount(0);
 });
 
+const contrast = (a: string, b: string) => {
+  const lum = (c: string) => {
+    const [r, g, bl] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
+      const s = Number(v) / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test('highlighted, diff and recipe lines keep their background in dark mode', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await page.locator('[data-recipe-step]').nth(1).click();
+  for (const selector of [
+    '.line.highlighted',
+    '.line.diff.add',
+    '.line.diff.remove',
+    '.line.recipe-hl',
+  ]) {
+    const background = await page
+      .locator(selector)
+      .first()
+      .evaluate((line) => getComputedStyle(line).backgroundColor);
+    expect(background, selector).not.toBe('rgba(0, 0, 0, 0)');
+  }
+});
+
+test('recipe steps are numbered once and the open step is readable in light and dark', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  const step = page.locator('[data-recipe-step]').nth(1);
+  await expect(page.locator('[data-recipe] li').first()).toHaveCSS(
+    'list-style-type',
+    'none'
+  );
+  await expect(step).toContainText('2. Increment');
+  await step.click();
+  for (const dark of [false, true]) {
+    await page.evaluate(
+      (on) => document.documentElement.classList.toggle('dark', on),
+      dark
+    );
+    const { background, text } = await step.evaluate((el) => ({
+      background: getComputedStyle(el).backgroundColor,
+      text: getComputedStyle(el.querySelector('.recipe-step-text')!).color,
+    }));
+    expect(contrast(background, text), `dark: ${dark}`).toBeGreaterThanOrEqual(
+      4.5
+    );
+  }
+});
+
+test('code tabs and their copy button fit a 320px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/docs/guides/embeds');
+  const card = page.locator('[data-tabs] > div').first();
+  const cardBox = (await card.boundingBox())!;
+  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(320);
+  const copyBox = (await card.locator('[data-copy]').boundingBox())!;
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(
+    cardBox.x + cardBox.width
+  );
+  // The last tab can be scrolled fully into view, left of the copy button.
+  const tablistBox = (await card.getByRole('tablist').boundingBox())!;
+  expect(tablistBox.x + tablistBox.width).toBeLessThanOrEqual(copyBox.x + 1);
+  const last = card.getByRole('tab').last();
+  await last.scrollIntoViewIfNeeded();
+  const lastBox = (await last.boundingBox())!;
+  expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(
+    tablistBox.x + tablistBox.width + 1
+  );
+});
+
+test('the code block copy button shows without hover on touch devices', async ({
+  browser,
+  page,
+}) => {
+  const copy = '[data-copy-root] > button[data-copy]';
+  await page.goto('/docs/guides/embeds');
+  await expect(page.locator(copy).first()).toHaveCSS('opacity', '0');
+
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 800 },
+  });
+  const touch = await context.newPage();
+  await touch.goto(new URL('/docs/guides/embeds', page.url()).href);
+  expect(await touch.evaluate(() => matchMedia('(hover: none)').matches)).toBe(
+    true
+  );
+  await expect(touch.locator(copy).first()).toHaveCSS('opacity', '1');
+  await context.close();
+});
+
 test('the header fits a 320px screen with the menu button fully visible', async ({
   page,
 }) => {
