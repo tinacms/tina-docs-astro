@@ -1,9 +1,11 @@
 ---
 import { sanitizeHref, sanitizeImageSrc } from '@tinacms/astro/sanitize';
 import Icon from '../ui/Icon.astro';
+import { layoutIds } from '../../lib/layout-ids';
 import NavList from './NavList.astro';
 import { type Locale, localeKeys, locales } from '../../lib/locales';
 import type { ApiSchema } from '../../lib/api-schema';
+import { ui } from '../../lib/ui-strings';
 import { type NavData, activeTab, navPages, navTabs } from '../../lib/nav';
 
 interface Props {
@@ -23,6 +25,7 @@ const {
   siteTitle,
   schemas = [],
 } = Astro.props;
+const t = ui(locale);
 const switchable = localeKeys.filter(
   (key) => key !== locale && alternates[key]
 );
@@ -67,16 +70,16 @@ const buttonClass = (variant?: string | null) =>
         ))}
       </nav>
     </div>
-    <div class="flex flex-1 justify-center">
+    <div class="flex min-w-0 flex-1 justify-center">
       <div class="w-full md:max-w-lg lg:my-4 lg:mb-4">
-        <button type="button" data-search-open aria-haspopup="dialog" class="group flex w-full items-center gap-2 rounded-full border border-neutral-border/50 bg-neutral-background-secondary p-1 pl-6 pr-2 text-left shadow-lg transition-colors hover:border-[#0574e4]/50 md:mr-4 lg:p-2 lg:pl-6 dark:border-neutral-border-subtle/50">
-          <span class="flex-1 text-neutral-text-secondary">Search...</span>
+        <button type="button" data-search-open aria-haspopup="dialog" class="group flex w-full items-center gap-2 rounded-full border border-neutral-border/50 bg-neutral-background-secondary p-1 pl-4 pr-2 text-left shadow-lg transition-colors hover:border-[#0574e4]/50 sm:pl-6 md:mr-4 lg:p-2 lg:pl-6 dark:border-neutral-border-subtle/50">
+          <span class="min-w-0 flex-1 truncate text-neutral-text-secondary">{t.search}</span>
           <kbd data-search-hint class="hidden select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">⌘ + K</kbd>
           <Icon name="search" class="h-5 w-5 text-brand-primary" />
         </button>
       </div>
     </div>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2 sm:gap-4">
       {(buttons.length > 0 || switchable.length > 0) && (
         <>
           <div class="hidden gap-2 lg:flex">
@@ -105,7 +108,7 @@ const buttonClass = (variant?: string | null) =>
         </>
       )}
       <div class="flex items-center">
-        <button type="button" data-mobile-nav-open aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-nav" class="mx-5 flex size-9 cursor-pointer items-center justify-center text-brand-secondary-contrast md:mr-6 md:ml-0 lg:hidden">
+        <button type="button" data-mobile-nav-open aria-label="Open navigation" aria-expanded="false" aria-controls={layoutIds.mobileNav} class="mx-2 flex size-9 cursor-pointer items-center justify-center text-brand-secondary-contrast sm:mx-5 md:mr-6 md:ml-0 lg:hidden">
           <Icon name="bars" class="size-9" />
         </button>
       </div>
@@ -118,7 +121,7 @@ const buttonClass = (variant?: string | null) =>
     </div>
   </div>
 </header>
-<div id="mobile-nav" hidden class="lg:hidden">
+<dialog id={layoutIds.mobileNav} aria-label="Navigation" class="m-0 size-full max-h-none max-w-none bg-transparent p-0 text-neutral-text backdrop:bg-transparent lg:hidden">
   <div data-mobile-nav-close class="fixed inset-0 z-10 bg-[rgba(0,0,0,0.4)]"></div>
   <div class="fixed top-0 right-0 z-20 h-screen w-[75%] max-w-96 overflow-y-auto border-l border-neutral-border-subtle bg-neutral-background p-6 shadow-xl">
     <div class="mb-4 flex justify-end">
@@ -126,7 +129,7 @@ const buttonClass = (variant?: string | null) =>
     </div>
     {tabs.length > 1 && (
       <div class="relative mb-4 w-full" data-tab-picker>
-        <button type="button" data-tab-picker-toggle aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-neutral-border-subtle bg-neutral-background px-4 py-2 focus:outline-none">
+        <button type="button" data-tab-picker-toggle aria-expanded="false" class="flex w-full items-center justify-between rounded-lg border border-neutral-border-subtle bg-neutral-background px-4 py-2">
           <span data-tab-picker-label>{tabs[active].title}</span>
           <Icon name="triangle-down" class="size-6 text-brand-secondary-contrast transition-transform duration-200" />
         </button>
@@ -150,16 +153,5 @@ const buttonClass = (variant?: string | null) =>
         <Icon name="moon-fill" class="hidden h-5 w-5 text-neutral-text dark:block" />
       </button>
     </div>
-  </div>
-</div>
-<dialog data-search-dialog class="m-auto mt-[12vh] w-full max-w-xl overflow-hidden rounded-xl border border-neutral-border/50 bg-neutral-background p-0 text-neutral-text shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-neutral-border-subtle/60" aria-label="Search documentation">
-  <form method="dialog" class="flex items-center gap-3 border-b border-neutral-border/50 px-4 dark:border-neutral-border-subtle/60">
-    <Icon name="search" class="h-5 w-5 shrink-0 text-brand-primary" />
-    <input data-search-input type="search" placeholder="Search..." aria-label="Search query" class="w-full bg-transparent py-4 text-neutral-text placeholder:text-neutral-text-secondary focus:outline-none" autocomplete="off" />
-    <button class="hidden shrink-0 select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background-secondary px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">Esc</button>
-  </form>
-  <div class="max-h-[50vh] overflow-y-auto p-2">
-    <p data-search-status class="px-4 py-6 text-center font-semibold text-neutral-text-secondary empty:hidden" role="status">Start searching the llamas...</p>
-    <ul data-search-results class="space-y-0"></ul>
   </div>
 </dialog>

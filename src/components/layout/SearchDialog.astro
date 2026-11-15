@@ -1,0 +1,22 @@
+---
+import { type Locale } from '../../lib/locales';
+import { ui } from '../../lib/ui-strings';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const t = ui(Astro.props.locale);
+---
+<dialog data-search-dialog class="m-auto mt-[12vh] w-full max-w-xl overflow-hidden rounded-xl border border-neutral-border/50 bg-neutral-background p-0 text-neutral-text shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-neutral-border-subtle/60" aria-label={t.searchDialog}>
+  <form method="dialog" class="flex items-center gap-3 border-b border-neutral-border/50 px-4 dark:border-neutral-border-subtle/60">
+    <Icon name="search" class="h-5 w-5 shrink-0 text-brand-primary" />
+    <input data-search-input type="search" placeholder={t.search} aria-label={t.searchQuery} class="w-full bg-transparent py-4 text-neutral-text placeholder:text-neutral-text-secondary focus:outline-none" autocomplete="off" />
+    <button class="hidden shrink-0 select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background-secondary px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">Esc</button>
+  </form>
+  <div class="max-h-[50vh] overflow-y-auto p-2">
+    <p data-search-status class="px-4 py-6 text-center font-semibold text-neutral-text-secondary empty:hidden" role="status">{t.searchStart}</p>
+    <ul data-search-results class="space-y-0"></ul>
+  </div>
+</dialog>

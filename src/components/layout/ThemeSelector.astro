@@ -1,5 +1,6 @@
 ---
 import Icon from '../ui/Icon.astro';
+import { layoutIds } from '../../lib/layout-ids';
 
 interface Props {
   selected: string;
@@ -13,9 +14,9 @@ const enabled =
 ---
 {enabled && (
   <div class="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-lg bg-neutral-surface p-1 shadow-lg">
-    <label for="theme-name" class="flex h-6 w-6 items-center justify-center rounded-full text-neutral-text"><Icon name="question" class="h-4 w-4" /><span class="sr-only">Theme</span></label>
+    <label for={layoutIds.themeName} class="flex h-6 w-6 items-center justify-center rounded-full text-neutral-text"><Icon name="question" class="h-4 w-4" /><span class="sr-only">Theme</span></label>
     <div class="relative">
-      <select id="theme-name" data-theme-name class="w-[120px] cursor-pointer appearance-none rounded-md border border-neutral-border bg-neutral-surface py-1 pr-7 pl-3 text-sm text-neutral-text">
+      <select id={layoutIds.themeName} data-theme-name class="w-[120px] cursor-pointer appearance-none rounded-md border border-neutral-border bg-neutral-surface py-1 pr-7 pl-3 text-sm text-neutral-text">
         {themes.map((name) => <option value={name} selected={name === selected}>{name === 'default' ? 'Default' : name[0].toUpperCase() + name.slice(1)}</option>)}
       </select>
       <Icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-2 h-4 w-4 -translate-y-1/2 text-neutral-text" />

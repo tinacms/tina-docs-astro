@@ -1,6 +1,8 @@
 import { assertApiEmbeds, resolveEmbed, withApiContext } from './api-embeds';
 import { endpointMarkdown } from './api-markdown';
 import type { ApiSchema } from './api-schema';
+import { type FileNode, fileTree } from './file-tree';
+import { fence } from './markdown-fence';
 
 type Node = {
   type: string;
@@ -25,7 +27,19 @@ const kids = (content: unknown): Node[] => {
   return (content as { children?: Node[] } | null | undefined)?.children ?? [];
 };
 
-const fence = (code: string, lang = '') => `\`\`\`${lang}\n${code}\n\`\`\``;
+/** Node types `block()` renders as a block; headings are matched separately. */
+const BLOCK = new Set([
+  'p',
+  'ul',
+  'ol',
+  'table',
+  'blockquote',
+  'code_block',
+  'hr',
+  'mdxJsxFlowElement',
+]);
+const isBlock = (node: Node) =>
+  BLOCK.has(node.type) || /^h[1-6]$/.test(node.type);
 
 function inline(nodes: Node[]): string {
   return nodes
@@ -89,6 +103,10 @@ function table(node: Node): string {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const richText = (value: unknown) => blocks(kids(value));
+/** The tree's rows in page order, parents before their children. */
+const flattenFileTree = (nodes: FileNode[]): FileNode[] =>
+  nodes.flatMap((node) => [node, ...flattenFileTree(node.children)]);
+
 const arr = (value: unknown) =>
   Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
 
@@ -130,12 +148,13 @@ function embed(name: string, props: Record<string, unknown>): string {
         )
         .join('\n\n');
     case 'fileStructure':
+      // The same tree the page shows: two spaces per level, folders end in `/`.
       return (
         fence(
-          arr(props.fileStructure)
+          flattenFileTree(fileTree(arr(props.fileStructure)))
             .map(
-              (entry) =>
-                `${entry.type === 'folder' ? 'dir ' : 'file'} ${text(entry.name)}`
+              (row) =>
+                `${'  '.repeat(row.level)}${row.name}${row.isFolder ? '/' : ''}`
             )
             .join('\n')
         ) + (text(props.caption) ? `\n\n_${text(props.caption)}_` : '')
@@ -190,8 +209,13 @@ function block(node: Node): string {
       return list(node, true);
     case 'table':
       return table(node);
-    case 'blockquote':
-      return indent(blocks(node.children ?? []), '> ');
+    case 'blockquote': {
+      // Tina's parser gives a blockquote inline children (text, links, inline
+      // HTML), not paragraphs. Render them inline unless one is a real block.
+      const children = node.children ?? [];
+      const body = children.some(isBlock) ? blocks(children) : inline(children);
+      return body ? indent(body, '> ') : '';
+    }
     case 'code_block':
       return fence(
         node.value ??

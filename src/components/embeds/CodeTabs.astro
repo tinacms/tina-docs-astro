@@ -18,7 +18,7 @@ const selected = tabs[initialSelectedIndex] ? initialSelectedIndex : 0;
 const uid = crypto.randomUUID().slice(0, 8);
 const code = (tab: Tab) => (tab.content ?? '').replaceAll('�', ' ');
 ---
-<div data-tabs class="my-8" data-tina-field={tinaField(props, 'tabs')}>
+<div data-tabs class="my-8" data-tina-field={tinaField(props)}>
   <div class="z-10 flex w-full flex-col rounded-xl border border-neutral-border bg-neutral-background py-0 shadow-lg">
     <div data-tina-field="" class="flex w-full items-center border-b border-neutral-border">
       <div role="tablist" class="-mb-px flex min-w-0 flex-1 overflow-x-auto pb-px" aria-label="Code samples">
@@ -30,11 +30,11 @@ const code = (tab: Tab) => (tab.content ?? '').replaceAll('�', ' ');
         ))}
       </div>
       <div class="flex shrink-0 pr-2">
-        <button type="button" data-copy aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
+        <button type="button" data-copy data-pagefind-ignore aria-label="Copy code" class="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-sm font-medium text-neutral-text-secondary transition-colors duration-200 hover:bg-white/10"><Icon name="copy" class="h-4 w-4" /><span data-copy-text class="sr-only">Copy</span></button>
       </div>
     </div>
     {tabs.map((tab, i) => (
-      <div role="tabpanel" id={`panel-${uid}-${i}`} aria-labelledby={`tab-${uid}-${i}`} hidden={i !== selected} class="embed-code overflow-hidden rounded-b-xl text-xs font-light">
+      <div role="tabpanel" id={`panel-${uid}-${i}`} aria-labelledby={`tab-${uid}-${i}`} hidden={i !== selected} data-tina-field={tinaField(props, 'tabs', i)} class="embed-code overflow-hidden rounded-b-xl text-xs font-light">
         <Code code={code(tab)} lang={(tab.language || 'text') as ComponentProps<typeof Code>['lang']} themes={codeThemes} defaultColor={false} transformers={codeTransformers} />
       </div>
     ))}

@@ -84,6 +84,8 @@ const added = 3; // [!code ++]
   caption="A llama"
 />
 
+<imageEmbed image={{ src: "/favicon.svg" }} caption="No alt text" />
+
 ## Recipe
 
 <recipe
@@ -113,6 +115,18 @@ const added = 3; // [!code ++]
     { name: "alias", type: "string", description: "Short link under `/docs/r/`.\n" }
   ]}
 />
+
+## Markdown
+
+> A blockquote with **bold** text and a [link](/docs).
+
+````md
+A fence inside a fence:
+
+```js
+const nested = true;
+```
+````
 
 ## YouTube
 
