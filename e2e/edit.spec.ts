@@ -246,6 +246,70 @@ test('click-to-edit selects fields and typing updates the preview', async ({
   }).toPass();
 });
 
+test('clicking each embed opens a form you can type in', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const title = page.locator('input[name="title"]');
+  const backToDoc = () =>
+    expect(async () => {
+      await preview.locator('h1[data-tina-field]').click();
+      await expect(title).toBeFocused({ timeout: 2000 });
+    }).toPass();
+  await backToDoc();
+
+  // A list field's tinaField must point at an item (or the embed), not the
+  // list itself: Tina renders a list path as an empty form that throws on input.
+  const embeds: [string, Locator, string][] = [
+    ['accordion', preview.getByText('Click to expand'), 'props.heading'],
+    [
+      'accordion block',
+      preview.getByText('First item', { exact: true }),
+      'accordionItems.0.heading',
+    ],
+    ['card grid', preview.getByText('First card'), 'cards.0.title'],
+    [
+      'code tabs',
+      preview.locator('[data-tabs] [role=tabpanel]:not([hidden])'),
+      'tabs.0.name',
+    ],
+    ['file structure', preview.getByText('index.astro'), 'props.caption'],
+    ['image', preview.getByAltText('A llama').first(), 'image.alt'],
+    [
+      'scroll showcase',
+      preview.getByText('First panel text.'),
+      'showcaseItems.0.title',
+    ],
+    [
+      'type definition',
+      preview.getByText('The page title.'),
+      'property.0.name',
+    ],
+  ];
+  for (const [name, target, field] of embeds) {
+    await test.step(name, async () => {
+      await target.click();
+      const input = page.locator(`input[name$=".${field}"]`);
+      await expect(input).toBeVisible();
+      await input.pressSequentially('Q');
+      await expect(input).toHaveValue(/Q/);
+      expect(errors).toEqual([]);
+      await backToDoc();
+    });
+  }
+
+  // The accordion block's own form, from the divider between its items.
+  await preview
+    .locator('div:has(> div > hr) > div > hr')
+    .first()
+    .click({ position: { x: 50, y: 0 } });
+  await expect(page.locator('[name$=".fullWidth"]')).toBeAttached();
+  await expect(page.getByText('Accordion Items')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 // --- API reference ---------------------------------------------------------
 
 const content = (path: string) =>
