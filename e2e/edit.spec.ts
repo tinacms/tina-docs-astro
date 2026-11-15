@@ -1,4 +1,10 @@
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +37,21 @@ const zhNav =
 
 const enterEditMode = (page: Page) =>
   page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+
+/** From a docs page in the editor, opens the nav form and types a new title for the first tab. */
+const editFirstTabTitle = async (page: Page, title: string) => {
+  const tabTitle = page.locator('input[name="tabs.0.title"]');
+  await expect(async () => {
+    await page.getByText('Referenced Files').click({ timeout: 2000 });
+    await page.getByText('docs-navigation-bar').click({ timeout: 2000 });
+    await page
+      .getByText('Docs Tab', { exact: true })
+      .first()
+      .click({ timeout: 2000 });
+    await expect(tabTitle).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await tabTitle.fill(title);
+};
 
 /** Opens a navigation form and its first page picker; returns the picker's groups, option paths and titles. */
 const pickerOptions = async (page: Page, url: string) => {
@@ -164,6 +185,131 @@ test('a newly inserted Callout starts with body text', async ({ page }) => {
   );
 });
 
+test('the header island returns the header, with only same-locale alternates', async ({
+  request,
+}) => {
+  const alternates = JSON.stringify({
+    zh: '/docs/zh/guides/embeds',
+    en: '//evil.example',
+    xx: '/docs/xx',
+  });
+  const response = await request.post(
+    `/tina-island/header?locale=en&current=/docs/guides/embeds&siteTitle=Fixture&alternates=${encodeURIComponent(alternates)}`,
+    {
+      headers: { 'content-type': 'application/x-tina-preview+json' },
+      data: '{}',
+    }
+  );
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('<header');
+  const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  expect(hrefs).toContain('/docs/zh/guides/embeds');
+  for (const href of hrefs) {
+    expect(href).not.toContain('evil.example');
+    expect(href).not.toBe('/docs/xx');
+  }
+});
+
+test('editing the navigation updates the header tabs and CTA in the preview', async ({
+  page,
+}) => {
+  const errors = failOnErrors(page);
+  // Wide enough that the preview shows the desktop header tabs
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await enterEditMode(page);
+  const preview = page.frameLocator('#tina-iframe');
+  const tabs = preview.locator('header nav[aria-label="Sections"] a');
+  await expect(tabs.first()).toHaveText('Docs', { timeout: 30000 });
+
+  await editFirstTabTitle(page, 'Edited Tab');
+  await expect(tabs.first()).toHaveText('Edited Tab');
+
+  await page.getByRole('button', { name: 'docs-navigation-bar' }).click();
+  await page.getByText('CTA Buttons', { exact: true }).click();
+  await page.getByText('Button 1', { exact: true }).click();
+  await page.locator('input[name="ctaButtons.button1.label"]').fill('New CTA');
+  await expect(preview.locator('header a[target="_blank"]').first()).toHaveText(
+    'New CTA'
+  );
+
+  // The header controls still work once the island HTML has been replaced
+  await preview.locator('header [data-search-open]').click();
+  await expect(preview.locator('[data-search-dialog]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('every header control still works after a live edit swaps the header', async ({
+  page,
+}) => {
+  const errors = failOnErrors(page);
+  // Wide enough for the desktop header: tabs, theme toggle, search hint
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await enterEditMode(page);
+  const preview = page.frameLocator('#tina-iframe');
+  const header = preview.locator('header');
+  await expect(
+    header.locator('nav[aria-label="Sections"] a').first()
+  ).toHaveText('Docs', { timeout: 30000 });
+  await editFirstTabTitle(page, 'Swapped Tab');
+  await expect(
+    header.locator('nav[aria-label="Sections"] a').first()
+  ).toHaveText('Swapped Tab');
+
+  // Theme toggle flips the theme, both ways
+  const isDark = () =>
+    preview.locator('html').evaluate((el) => el.classList.contains('dark'));
+  const dark = await isDark();
+  const toggle = header.locator('[data-theme-toggle]');
+  await toggle.click();
+  await expect.poll(isDark).toBe(!dark);
+  await toggle.click();
+  await expect.poll(isDark).toBe(dark);
+
+  // The shortcut hint is relabelled for this (non-Apple) browser after the swap
+  await expect(header.locator('[data-search-hint]')).toHaveText('Ctrl + K');
+
+  // Search opens and closes
+  const dialog = preview.locator('[data-search-dialog]');
+  await header.locator('[data-search-open]').click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Narrow enough that the preview shows the mobile header (below lg)
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Kebab opens, and closes on a click outside it
+  const kebabPanel = header.locator('[data-kebab-panel]');
+  await header.locator('[data-kebab-toggle]').click();
+  await expect(kebabPanel).toBeVisible();
+  await preview.locator('main').click({ position: { x: 5, y: 5 } });
+  await expect(kebabPanel).toBeHidden();
+
+  // Mobile menu opens; the tab picker switches tabs and closes; the menu closes
+  // The menu's own box has no size (its panel is fixed), so check what it shows
+  const mobileNav = preview.locator('#mobile-nav');
+  const closeMenu = mobileNav.getByRole('button', { name: 'Close navigation' });
+  await header.locator('[data-mobile-nav-open]').click();
+  await expect(closeMenu).toBeVisible();
+  const pickerLabel = mobileNav.locator('[data-tab-picker-label]');
+  const pickerList = mobileNav.locator('[data-tab-picker-list]');
+  await expect(pickerLabel).toHaveText('Template');
+  await mobileNav.locator('[data-tab-picker-toggle]').click();
+  await expect(pickerList).toBeVisible();
+  await pickerList.locator('[data-tab-option="0"]').click();
+  await expect(pickerList).toBeHidden();
+  await expect(pickerLabel).toHaveText('Swapped Tab');
+  await expect(mobileNav.locator('[data-tab-nav="0"]')).toBeVisible();
+  await expect(mobileNav.locator('[data-tab-nav="1"]')).toBeHidden();
+  await closeMenu.click();
+  await expect(closeMenu).toBeHidden();
+  await expect(mobileNav.locator('[data-tab-nav="0"]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('mermaid diagrams survive a live edit', async ({ page }) => {
   await page.goto('/admin/index.html#/~/docs/guides/diagrams');
   await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
@@ -199,6 +345,24 @@ test('mermaid diagrams survive a live edit', async ({ page }) => {
     'data-fewest-diagrams',
     String(total)
   );
+});
+
+test('a page without previous or next opens with nothing to save', async ({
+  page,
+}) => {
+  await page.goto('/admin/index.html#/~/docs/guides/search');
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const title = page.locator('input[name="title"]');
+  await expect(async () => {
+    await preview.locator('h1[data-tina-field]').click();
+    await expect(title).toBeFocused({ timeout: 2000 });
+  }).toPass();
+  // The reference pickers are what used to mark the form as changed
+  await expect(page.getByText('Previous page')).toBeVisible();
+  await expect(page.getByRole('combobox')).toHaveCount(2);
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
 
 test('click-to-edit selects fields and typing updates the preview', async ({
@@ -258,6 +422,70 @@ test('click-to-edit selects fields and typing updates the preview', async ({
       timeout: 1000,
     });
   }).toPass();
+});
+
+test('clicking each embed opens a form you can type in', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/admin/index.html#/~/docs/guides/embeds');
+  await page.getByRole('button', { name: 'Enter Edit Mode' }).click();
+  const preview = page.frameLocator('#tina-iframe');
+  const title = page.locator('input[name="title"]');
+  const backToDoc = () =>
+    expect(async () => {
+      await preview.locator('h1[data-tina-field]').click();
+      await expect(title).toBeFocused({ timeout: 2000 });
+    }).toPass();
+  await backToDoc();
+
+  // A list field's tinaField must point at an item (or the embed), not the
+  // list itself: Tina renders a list path as an empty form that throws on input.
+  const embeds: [string, Locator, string][] = [
+    ['accordion', preview.getByText('Click to expand'), 'props.heading'],
+    [
+      'accordion block',
+      preview.getByText('First item', { exact: true }),
+      'accordionItems.0.heading',
+    ],
+    ['card grid', preview.getByText('First card'), 'cards.0.title'],
+    [
+      'code tabs',
+      preview.locator('[data-tabs] [role=tabpanel]:not([hidden])'),
+      'tabs.0.name',
+    ],
+    ['file structure', preview.getByText('index.astro'), 'props.caption'],
+    ['image', preview.getByAltText('A llama').first(), 'image.alt'],
+    [
+      'scroll showcase',
+      preview.getByText('First panel text.'),
+      'showcaseItems.0.title',
+    ],
+    [
+      'type definition',
+      preview.getByText('The page title.'),
+      'property.0.name',
+    ],
+  ];
+  for (const [name, target, field] of embeds) {
+    await test.step(name, async () => {
+      await target.click();
+      const input = page.locator(`input[name$=".${field}"]`);
+      await expect(input).toBeVisible();
+      await input.pressSequentially('Q');
+      await expect(input).toHaveValue(/Q/);
+      expect(errors).toEqual([]);
+      await backToDoc();
+    });
+  }
+
+  // The accordion block's own form, from the divider between its items.
+  await preview
+    .locator('div:has(> div > hr) > div > hr')
+    .first()
+    .click({ position: { x: 50, y: 0 } });
+  await expect(page.locator('[name$=".fullWidth"]')).toBeAttached();
+  await expect(page.getByText('Accordion Items')).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 // --- API reference ---------------------------------------------------------
@@ -863,6 +1091,56 @@ test.describe('apiReference embed', () => {
       }
     );
   });
+});
+
+// --- Doc paths in dev -------------------------------------------------------
+
+// Only the nav check: with E2E_CONTENT_ROOT, @tinacms/astro watches the repo's
+// content folder, not the fixture's, so Astro's route cache is not cleared for
+// a new or renamed fixture file and its own URL can't be checked here.
+test('renaming a nav-linked doc keeps pages rendering without a restart', async ({
+  request,
+}) => {
+  const doc = content('docs/guides/locales.mdx');
+  const renamed = content('docs/guides/locales-renamed.mdx');
+  const navFile = content('navigation-bar/docs-navigation-bar.json');
+  const docText = readFileSync(doc, 'utf8');
+  const navText = readFileSync(navFile, 'utf8');
+  const [docBefore, navBefore] = [
+    await indexedValues(doc),
+    await indexedValues(navFile),
+  ];
+  const get = (url: string) => request.get(url, { timeout: 10000 });
+  // Lists every doc path once, which a process-wide cache would keep.
+  expect((await get('/docs/guides/deploying')).status()).toBe(200);
+
+  let failed = true;
+  try {
+    // A rename in the admin moves the file and updates the nav reference.
+    renameSync(doc, renamed);
+    writeFileSync(
+      navFile,
+      navText.replace('guides/locales.mdx', 'guides/locales-renamed.mdx')
+    );
+    await untilShown(
+      () => {
+        nudge(renamed);
+        nudge(navFile);
+      },
+      async () => {
+        const page = await get('/docs/guides/deploying');
+        const html = await page.text();
+        expect(html).not.toContain('Navigation points to a missing page');
+        expect(html).toContain('href="/docs/guides/locales-renamed"');
+        expect(page.status()).toBe(200);
+      }
+    );
+    failed = false;
+  } finally {
+    rmSync(renamed, { force: true });
+    await putBack(doc, docText, docBefore, failed);
+    await putBack(navFile, navText, navBefore, failed);
+  }
 });
 
 // --- Picker states ----------------------------------------------------------
@@ -2608,7 +2886,9 @@ test.describe('colour scheme', () => {
             .getByRole('button', { name: /^Colour Scheme/ })
             .boundingBox()
         )?.y ?? -1;
-      const title = await y('Title');
+      // The Title label also holds its help text, so measure the input
+      const title =
+        (await page.locator('input[name="title"]').boundingBox())?.y ?? -1;
       expect(theme).toBeLessThan(group);
       expect(group).toBeLessThan(title);
 

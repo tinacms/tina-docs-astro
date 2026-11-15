@@ -11,6 +11,7 @@ import {
   getNav,
   getSettings,
   navOf,
+  siteMetaOf,
 } from '../lib/data';
 import { assertApiEmbeds } from '../lib/api-embeds';
 import { docWrapper } from '../lib/islands';
@@ -25,6 +26,7 @@ import {
 import { excerptOf, prepareBody } from '../lib/rich-text';
 import { docUrl, markdownUrlOf, slugOf } from '../lib/routes';
 import { docPathsByLocale, knownUrls } from '../lib/site';
+import { templateParts, ui } from '../lib/ui-strings';
 
 interface Props {
   locale: Locale;
@@ -92,8 +94,9 @@ const handle = settings.data.settings.social?.twitterHandle?.trim();
 const twitterSite =
   handle && !handle.includes('/') ? `@${handle.replace(/^@/, '')}` : undefined;
 const markdownUrl = markdownUrlOf(locale, relativePath);
+const t = ui(locale);
 const lastEdited = doc.last_edited
-  ? new Date(doc.last_edited).toLocaleDateString('en-US', {
+  ? new Date(doc.last_edited).toLocaleDateString(t.dateLocale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -106,6 +109,7 @@ const lastEdited = doc.last_edited
   socialTitle={doc.seo?.title || doc.title}
   description={description}
   twitterSite={twitterSite}
+  siteMeta={siteMetaOf(settings.data.settings)}
   locale={locale}
   current={current}
   nav={nav}
@@ -124,21 +128,24 @@ const lastEdited = doc.last_edited
   toc={doc.tocIsHidden ? [] : toc}
 >
   <TinaIsland name="doc" wrapper={docWrapper} params={{ locale, path: relativePath }} primary>
-      <DocBody doc={data} markdownUrl={markdownUrl} schemas={schemas} />
+      <DocBody doc={data} markdownUrl={markdownUrl} locale={locale} schemas={schemas} />
     </TinaIsland>
     {lastUpdated ? (
-      <div data-last-updated class="text-sm text-slate-500">
-        Last updated by <strong>{lastUpdated.author}</strong>{' '}
-        <time datetime={lastUpdated.updatedAt}>{relativeTime(lastUpdated.updatedAt)}</time>.{' '}
+      <div data-last-updated data-pagefind-ignore class="text-sm text-neutral-text-secondary">
+        {templateParts(t.lastUpdatedBy).map((part) =>
+          part.slot === 'author' ? <strong>{lastUpdated.author}</strong>
+          : part.slot === 'time' ? <time datetime={lastUpdated.updatedAt}>{relativeTime(lastUpdated.updatedAt, undefined, { locale: t.dateLocale, justNow: t.justNow })}</time>
+          : part.text
+        )}{' '}
         <a
           href={lastUpdated.historyUrl}
           target="_blank"
           rel="noopener noreferrer"
           title={historyTitle(lastUpdated)}
           class="text-neutral-text underline"
-        >See history</a>
+        >{t.seeHistory}</a>
       </div>
     ) : lastEdited && (
-      <span class="text-md font-body font-light text-slate-500">Last Edited: {lastEdited}</span>
+      <span data-pagefind-ignore class="text-md font-body font-light text-neutral-text-secondary">{t.lastEdited.replace('{date}', lastEdited)}</span>
     )}
 </DocShell>

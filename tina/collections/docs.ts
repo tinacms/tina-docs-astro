@@ -48,6 +48,13 @@ const slugify = (values: Record<string, unknown> | undefined) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
+// Tina's reference picker writes '' into an empty reference as soon as it renders,
+// so a page without one opens as unsaved and saves `previous: ''`. Keep it unset.
+// https://tina.io/docs/extending-tina/format-and-parse
+const optionalReference = {
+  parse: (value: string) => value || undefined,
+};
+
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const createDocsCollection = (
@@ -117,12 +124,14 @@ export const createDocsCollection = (
       label: 'Previous page',
       type: 'reference',
       collections: [name],
+      ui: optionalReference,
     },
     {
       name: 'next',
       label: 'Next page',
       type: 'reference',
       collections: [name],
+      ui: optionalReference,
     },
     {
       name: 'body',

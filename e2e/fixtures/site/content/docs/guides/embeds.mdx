@@ -52,10 +52,19 @@ Every embed on one page.
 <codeTabs
   tabs={[
     { name: "TypeScript", language: "typescript", content: "const greeting: string = 'hello';" },
-    { name: "Python", language: "python", content: "greeting = 'hello'" }
+    { name: "Python", language: "python", content: "greeting = 'hello'" },
+    { name: "JavaScript", language: "javascript", content: "const greeting = 'hello';" }
   ]}
   initialSelectedIndex={0}
 />
+
+## Code block
+
+```ts
+const kept = 1; // [!code highlight]
+const removed = 2; // [!code --]
+const added = 3; // [!code ++]
+```
 
 ## File structure
 
@@ -74,6 +83,8 @@ Every embed on one page.
   image={{ src: "/favicon.svg", alt: "A llama" }}
   caption="A llama"
 />
+
+<imageEmbed image={{ src: "/favicon.svg" }} caption="No alt text" />
 
 ## Recipe
 
@@ -104,6 +115,18 @@ Every embed on one page.
     { name: "alias", type: "string", description: "Short link under `/docs/r/`.\n" }
   ]}
 />
+
+## Markdown
+
+> A blockquote with **bold** text and a [link](/docs).
+
+````md
+A fence inside a fence:
+
+```js
+const nested = true;
+```
+````
 
 ## YouTube
 

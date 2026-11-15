@@ -38,7 +38,8 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Routes to insert before the `filesystem` handle. Locale index routes come
- * before the page route so `/docs/zh` maps to `/docs/zh/index.md`.
+ * before the page route so `/docs/zh` maps to `/docs/zh.md`: the page URL plus
+ * `.md`, like every other page (`/docs/zh/index.md` serves the same body).
  */
 export const negotiationRoutes = (
   localeMap: Record<string, { prefix: string }> = locales
@@ -48,7 +49,7 @@ export const negotiationRoutes = (
   ];
   const indexes = Object.values(localeMap).map(({ prefix }) => ({
     src: `^${escapeRegExp(prefix)}/?$`,
-    dest: `${prefix}/index.md`,
+    dest: `${prefix}.md`,
     has,
     check: true,
   }));

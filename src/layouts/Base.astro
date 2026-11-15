@@ -2,13 +2,17 @@
 import { sanitizeImageSrc } from '@tinacms/astro/sanitize';
 import TinaIsland from '@tinacms/astro/TinaIsland.astro';
 import Header from '../components/layout/Header.astro';
+import SearchDialog from '../components/layout/SearchDialog.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import ThemeSelector from '../components/layout/ThemeSelector.astro';
-import { navWrapper } from '../lib/islands';
+import { encodeAlternates, headerWrapper, navWrapper } from '../lib/islands';
+import { layoutIds } from '../lib/layout-ids';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
+import type { SiteMeta } from '../lib/data';
 import type { NavData } from '../lib/nav';
 import { type ColorScheme, siteColorsCss } from '../lib/site-colors';
+import { clientStringKeys, ui } from '../lib/ui-strings';
 import '../styles/global.css';
 
 interface Props {
@@ -31,6 +35,10 @@ interface Props {
   socialTitle?: string;
   /** Twitter handle including the leading `@`. */
   twitterSite?: string;
+  /** Settings publisher, application name and keywords. */
+  siteMeta?: SiteMeta;
+  /** Whether Pagefind indexes this page. False for pages that aren't docs, like the 404. */
+  searchable?: boolean;
 }
 
 const {
@@ -50,13 +58,27 @@ const {
   siteUrl = '',
   socialTitle = title,
   twitterSite,
+  siteMeta = {},
+  searchable = true,
 } = Astro.props;
 const colorsCss = siteColorsCss(colorScheme);
+const t = ui(locale);
+// `<` is escaped so the JSON can't close its script element.
+const clientStrings = JSON.stringify(
+  Object.fromEntries(clientStringKeys.map((key) => [key, t[key]]))
+).replace(/</g, '\\u003c');
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
 // og:url and og:type describe a page, so they need an absolute canonical URL.
 const pageUrl =
   canonical && /^https?:\/\//.test(canonical) ? canonical : undefined;
+// hreflang needs absolute URLs (relative only when no site is set), plus an
+// x-default on the default locale's page for readers whose language has none.
+const hreflangs = localeKeys
+  .filter((key) => alternates[key])
+  .map((key) => [key, `${siteUrl}${alternates[key]}`]);
+const fallback = alternates[defaultLocale];
+if (fallback) hreflangs.push(['x-default', `${siteUrl}${fallback}`]);
 ---
 <!doctype html>
 <html lang={locale} class={`theme-${theme}`}>
@@ -67,6 +89,9 @@ const pageUrl =
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {siteMeta.applicationName && <meta name="application-name" content={siteMeta.applicationName} />}
+    {siteMeta.publisher && <meta name="publisher" content={siteMeta.publisher} />}
+    {siteMeta.keywords && <meta name="keywords" content={siteMeta.keywords} />}
     <meta property="og:title" content={socialTitle} />
     {description && <meta property="og:description" content={description} />}
     {pageUrl && <meta property="og:url" content={pageUrl} />}
@@ -79,8 +104,8 @@ const pageUrl =
     {twitterSite && <meta name="twitter:site" content={twitterSite} />}
     {canonical && <link rel="canonical" href={canonical} />}
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
-    {localeKeys.filter((key) => alternates[key]).map((key) => (
-      <link rel="alternate" hreflang={key} href={alternates[key]} />
+    {hreflangs.map(([lang, href]) => (
+      <link rel="alternate" hreflang={lang} href={href} />
     ))}
     <meta data-pagefind-filter="locale[content]" content={locale} />
     {/* set:html is safe only because siteColorsCss writes nothing that fails its hex check. */}
@@ -98,25 +123,29 @@ const pageUrl =
     </script>
   </head>
   <body class="font-body">
-    <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">Skip to content</a>
+    <a href={`#${layoutIds.content}`} class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">{t.skipToContent}</a>
     <div class="flex min-h-screen flex-col bg-background-color">
       <div class="flex flex-1 flex-col items-center">
         <div class="relative flex w-full flex-col pb-2">
-          <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
+          <TinaIsland name="header" wrapper={headerWrapper} params={{ locale, current, siteTitle, alternates: encodeAlternates(alternates) }}>
+            <Header locale={locale} alternates={alternates} nav={nav} schemas={schemas} current={current} siteTitle={siteTitle} />
+          </TinaIsland>
           <div class="mx-auto flex w-full max-w-[2560px] flex-col gap-4 md:flex-row md:p-4">
             <aside data-site-sidebar class="brand-glass-gradient sticky top-4 mr-4 ml-8 hidden h-fit min-h-[calc(100vh-8rem)] w-80 flex-shrink-0 rounded-2xl border border-neutral-border/50 p-4 shadow-xl lg:block dark:border-neutral-border-subtle/30" aria-label="Documentation">
               <TinaIsland name="nav" wrapper={navWrapper} params={{ locale, current }}>
                 <Sidebar nav={nav} schemas={schemas} locale={locale} current={current} />
               </TinaIsland>
             </aside>
-            <main id="content" class="min-w-0 flex-1" data-pagefind-body>
+            <main id={layoutIds.content} class="min-w-0 flex-1" data-pagefind-body={searchable ? '' : undefined}>
               <slot />
             </main>
           </div>
         </div>
       </div>
     </div>
+    <SearchDialog locale={locale} />
     <ThemeSelector selected={theme} />
+    <script is:inline type="application/json" data-ui-strings set:html={clientStrings} />
     <script>
       import '../scripts/behaviors';
       import '../scripts/mermaid';

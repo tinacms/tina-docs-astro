@@ -1,5 +1,5 @@
-// Reads a build made with SITE_URL set and checks canonical, og:image and
-// sitemap URLs use that origin. Usage: node scripts/check-site-url.mjs <distDir> <origin>
+// Reads a build made with SITE_URL set and checks canonical, hreflang, og:image
+// and sitemap URLs use that origin. Usage: node scripts/check-site-url.mjs <distDir> <origin>
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -37,6 +37,11 @@ for (const file of htmlFiles(dist)) {
   if (og === ABSOLUTE_OG) seen.absoluteOg = true;
   else if (og === RELATIVE_OG) seen.relativeOg = true;
   else if (og) problems.push(`${file}: og:image ${og}`);
+  for (const [, lang, href] of html.matchAll(
+    /<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g
+  ))
+    if (!href.startsWith(`${origin}/docs`))
+      problems.push(`${file}: hreflang ${lang} ${href}`);
   if (/localhost/.test(canonical) || (og && /localhost/.test(og)))
     problems.push(`${file}: localhost leaked`);
 }

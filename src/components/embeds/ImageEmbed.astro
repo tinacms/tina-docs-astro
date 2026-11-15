@@ -12,13 +12,19 @@ const props = Astro.props;
 const { image, caption, disableLightbox } = props;
 const src = sanitizeImageSrc(image?.src);
 const img = `w-full h-auto rounded-xl object-contain`;
+// The link's name comes from the image's alt text; without one, name it after the caption.
+const linkLabel = image?.alt
+  ? undefined
+  : caption
+    ? `Open image: ${caption}`
+    : 'Open image';
 ---
 {src && (
   <span class="my-6 flex flex-col gap-2" data-tina-field={tinaField(props, 'image')}>
     {disableLightbox ? (
       <span class="relative block w-full max-w-2xl"><img src={src} alt={image?.alt ?? ''} width={image?.width} height={image?.height} loading="lazy" class={img} /></span>
     ) : (
-      <a href={src} target="_blank" rel="noopener" class="card-link relative block w-full max-w-2xl transition-opacity duration-200 hover:opacity-80"><img src={src} alt={image?.alt ?? ''} width={image?.width} height={image?.height} loading="lazy" class={img} /></a>
+      <a href={src} target="_blank" rel="noopener" aria-label={linkLabel} class="card-link relative block w-full max-w-2xl transition-opacity duration-200 hover:opacity-80"><img src={src} alt={image?.alt ?? ''} width={image?.width} height={image?.height} loading="lazy" class={img} /></a>
     )}
     {caption && <span class="block text-left font-tuner text-sm text-neutral-text-secondary">Figure: {caption}</span>}
   </span>
