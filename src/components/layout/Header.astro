@@ -5,6 +5,7 @@ import { layoutIds } from '../../lib/layout-ids';
 import NavList from './NavList.astro';
 import { type Locale, localeKeys, locales } from '../../lib/locales';
 import type { ApiSchema } from '../../lib/api-schema';
+import { ui } from '../../lib/ui-strings';
 import { type NavData, activeTab, navPages, navTabs } from '../../lib/nav';
 
 interface Props {
@@ -24,6 +25,7 @@ const {
   siteTitle,
   schemas = [],
 } = Astro.props;
+const t = ui(locale);
 const switchable = localeKeys.filter(
   (key) => key !== locale && alternates[key]
 );
@@ -68,16 +70,16 @@ const buttonClass = (variant?: string | null) =>
         ))}
       </nav>
     </div>
-    <div class="flex flex-1 justify-center">
+    <div class="flex min-w-0 flex-1 justify-center">
       <div class="w-full md:max-w-lg lg:my-4 lg:mb-4">
-        <button type="button" data-search-open aria-haspopup="dialog" class="group flex w-full items-center gap-2 rounded-full border border-neutral-border/50 bg-neutral-background-secondary p-1 pl-6 pr-2 text-left shadow-lg transition-colors hover:border-[#0574e4]/50 md:mr-4 lg:p-2 lg:pl-6 dark:border-neutral-border-subtle/50">
-          <span class="flex-1 text-neutral-text-secondary">Search...</span>
+        <button type="button" data-search-open aria-haspopup="dialog" class="group flex w-full items-center gap-2 rounded-full border border-neutral-border/50 bg-neutral-background-secondary p-1 pl-4 pr-2 text-left shadow-lg transition-colors hover:border-[#0574e4]/50 sm:pl-6 md:mr-4 lg:p-2 lg:pl-6 dark:border-neutral-border-subtle/50">
+          <span class="min-w-0 flex-1 truncate text-neutral-text-secondary">{t.search}</span>
           <kbd data-search-hint class="hidden select-none items-center rounded-md border border-neutral-border/60 bg-neutral-background px-1.5 py-0.5 text-xs font-medium text-neutral-text-secondary sm:flex dark:border-neutral-border-subtle/60">⌘ + K</kbd>
           <Icon name="search" class="h-5 w-5 text-brand-primary" />
         </button>
       </div>
     </div>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2 sm:gap-4">
       {(buttons.length > 0 || switchable.length > 0) && (
         <>
           <div class="hidden gap-2 lg:flex">
@@ -106,7 +108,7 @@ const buttonClass = (variant?: string | null) =>
         </>
       )}
       <div class="flex items-center">
-        <button type="button" data-mobile-nav-open aria-label="Open navigation" aria-expanded="false" aria-controls={layoutIds.mobileNav} class="mx-5 flex size-9 cursor-pointer items-center justify-center text-brand-secondary-contrast md:mr-6 md:ml-0 lg:hidden">
+        <button type="button" data-mobile-nav-open aria-label="Open navigation" aria-expanded="false" aria-controls={layoutIds.mobileNav} class="mx-2 flex size-9 cursor-pointer items-center justify-center text-brand-secondary-contrast sm:mx-5 md:mr-6 md:ml-0 lg:hidden">
           <Icon name="bars" class="size-9" />
         </button>
       </div>

@@ -1,6 +1,10 @@
 ---
 import ApiSchemaNode from './ApiSchemaNode.astro';
-import { type SchemaNode, expandable } from '../../lib/api-schema';
+import {
+  type SchemaNode,
+  enumValuesOf,
+  expandable,
+} from '../../lib/api-schema';
 
 interface Props {
   node: SchemaNode;
@@ -27,7 +31,7 @@ const muted = 'text-neutral-text-secondary';
     {node.description && <span class:list={['whitespace-pre-line', muted]}> — {node.description}</span>}
   </p>
 )}
-{node.enumValues && root && <p class:list={['text-sm', muted]}>Enum: {node.enumValues.join(', ')}</p>}
+{enumValuesOf(node) && root && <p class:list={['text-sm', muted]}>Enum: {enumValuesOf(node)?.join(', ')}</p>}
 {(node.oneOf ?? node.anyOf) && (
   <div class="my-1 text-sm">
     <p class={muted}>{node.oneOf ? 'One of' : 'Any of'}:</p>
@@ -58,7 +62,7 @@ const muted = 'text-neutral-text-secondary';
             {flags(prop.schema).map((flag) => <span class="text-xs text-neutral-text-secondary">{flag}</span>)}
           </div>
           {prop.schema.description && <p class:list={['whitespace-pre-line', muted]}>{prop.schema.description}</p>}
-          {prop.schema.enumValues && <p class={muted}>Enum: {prop.schema.enumValues.join(', ')}</p>}
+          {enumValuesOf(prop.schema) && <p class={muted}>Enum: {enumValuesOf(prop.schema)?.join(', ')}</p>}
           {prop.schema.defaultValue !== undefined && <p class={muted}>Default: {prop.schema.defaultValue}</p>}
           {recursive && <p class={muted}>Recursive: see <span class="font-mono">{recursive.ref}</span> above</p>}
           {inner && (

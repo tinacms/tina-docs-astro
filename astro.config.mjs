@@ -14,6 +14,7 @@ import {
   toRedirectsFile,
 } from './src/lib/redirects.ts';
 import { addNegotiationRoutesToFile } from './src/lib/negotiation.ts';
+import { addNotFoundRoutesToFile } from './src/lib/not-found.ts';
 import { siteUrlWarning } from './src/lib/site-url.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -69,6 +70,16 @@ const markdownNegotiation = () => ({
   },
 });
 
+// Vercel only: serves each non-default locale's 404 page for missing URLs
+// under its prefix (src/lib/not-found.ts). Other hosts serve /404.html.
+const localeNotFound = () => ({
+  name: 'locale-not-found',
+  hooks: {
+    'astro:build:done': () =>
+      addNotFoundRoutesToFile(resolve(root, '.vercel/output/config.json')),
+  },
+});
+
 export default defineConfig({
   site,
   output: 'static',
@@ -80,11 +91,13 @@ export default defineConfig({
     tina(),
     // Pages build to `<path>/index.html`, which the sitemap lists as `<path>/`;
     // canonical, hreflang and nav links use `<path>`, so list that form.
+    // Locale 404 pages (`/docs/zh/404`) are not content.
     sitemap({
+      filter: (page) => !/\/404\/?$/.test(new URL(page).pathname),
       serialize: (item) => ({ ...item, url: item.url.replace(/(.)\/$/, '$1') }),
     }),
     redirectRules(),
-    ...(onVercel ? [markdownNegotiation()] : []),
+    ...(onVercel ? [markdownNegotiation(), localeNotFound()] : []),
   ],
   vite: {
     plugins: [tailwindcss()],

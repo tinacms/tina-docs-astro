@@ -270,11 +270,9 @@ test('search finds a known phrase in the current locale only', async ({
     'Search'
   );
   await page.goto('/docs/zh');
-  await page.getByRole('button', { name: /search/i }).click();
-  await page.getByLabel('Search query').fill('quokka harbour lantern');
-  await expect(page.locator('[data-search-status]')).toHaveText(
-    'No Llamas Found...'
-  );
+  await page.getByRole('button', { name: /搜索/ }).click();
+  await page.getByLabel('搜索关键词').fill('quokka harbour lantern');
+  await expect(page.locator('[data-search-status]')).toHaveText('没有找到结果');
 });
 
 test('search skips page chrome and the 404 page', async ({ page }) => {
@@ -1219,4 +1217,90 @@ test('a site with no custom colours ships no colour override', async ({
 }) => {
   await page.goto('/docs');
   await expect(page.locator('style[data-site-colors]')).toHaveCount(0);
+});
+
+test('the header fits a 320px screen with the menu button fully visible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of ['/docs', '/docs/zh']) {
+    await page.goto(url);
+    const width = await page.evaluate(
+      () => document.documentElement.scrollWidth
+    );
+    expect(width, url).toBeLessThanOrEqual(320);
+    const box = await page.locator('[data-mobile-nav-open]').boundingBox();
+    expect(box && box.x + box.width, url).toBeLessThanOrEqual(320);
+  }
+});
+
+test('zh pages show the interface text in Chinese', async ({ page }) => {
+  await page.goto('/docs/zh/guides/embeds');
+  await expect(page.locator('[data-search-open]')).toContainText('搜索...');
+  await expect(page.locator('[data-copy-label]')).toHaveText('复制');
+  await expect(page.getByRole('navigation', { name: '翻页' })).toContainText(
+    '上一页'
+  );
+  await page.locator('[data-search-open]').click();
+  await expect(page.locator('[data-search-input]')).toHaveAttribute(
+    'placeholder',
+    '搜索...'
+  );
+  await page.locator('[data-search-input]').fill('zzzzqqq');
+  await expect(page.locator('[data-search-status]')).toHaveText('没有找到结果');
+});
+
+test('the zh 404 page is in Chinese with the zh sidebar', async ({ page }) => {
+  await page.goto('/docs/zh/404');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
+  await expect(page.locator('h1')).toHaveText('页面未找到');
+  await expect(page.getByRole('link', { name: '返回文档' })).toHaveAttribute(
+    'href',
+    '/docs/zh'
+  );
+  await expect(page.locator('aside')).toContainText('简介');
+  const sitemap = await page.request.get('/sitemap-0.xml');
+  expect(await sitemap.text()).not.toContain('/404');
+});
+
+test('the 404 image is shown whole, not cropped to a square', async ({
+  page,
+}) => {
+  await page.goto('/this-page-does-not-exist');
+  const img = page.locator('main img[src="/img/404-image.jpg"]');
+  await expect(img).toBeVisible();
+  const { shown, natural, fit } = await img.evaluate(
+    (el: HTMLImageElement) => ({
+      shown: el.clientWidth / el.clientHeight,
+      natural: el.naturalWidth / el.naturalHeight,
+      fit: getComputedStyle(el).objectFit,
+    })
+  );
+  expect(fit).not.toBe('cover');
+  expect(Math.abs(shown - natural)).toBeLessThan(0.02);
+});
+
+test('file tree folders collapse and expand by mouse and keyboard', async ({
+  page,
+}) => {
+  await page.goto('/docs/guides/embeds');
+  const tree = page.locator('figure').filter({ hasText: 'A small tree' });
+  const src = tree.locator('details').first();
+  const file = tree.getByText('index.astro');
+  await expect(src).toHaveAttribute('open', '');
+  await expect(file).toBeVisible();
+  await src.locator('> summary').click();
+  await expect(file).toBeHidden();
+  await src.locator('> summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(file).toBeVisible();
+});
+
+test('an array query parameter shows its items enum', async ({ page }) => {
+  await page.goto('/docs/api-documentation/items/get-items');
+  const tags = page
+    .locator('.api-endpoint li')
+    .filter({ hasText: 'Filter by tag' });
+  await expect(tags).toContainText('string[]');
+  await expect(tags).toContainText('Enum: red, green');
 });

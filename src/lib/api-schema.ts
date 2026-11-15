@@ -524,6 +524,12 @@ export const endpointTitle = (e: Endpoint) =>
   e.summary ?? `${e.method} ${e.path}`;
 
 /** The node whose `properties` a reader can expand: the node itself, or its array items. */
+/** A node's enum values; an array's come from its items (`string[]` whose items have an `enum`). */
+export function enumValuesOf(node: SchemaNode): string[] | undefined {
+  if (node.enumValues) return node.enumValues;
+  return node.items ? enumValuesOf(node.items) : undefined;
+}
+
 export function expandable(node: SchemaNode): SchemaNode | undefined {
   if (node.recursive) return undefined;
   if (node.properties?.length) return node;

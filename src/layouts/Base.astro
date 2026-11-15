@@ -11,6 +11,7 @@ import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
 import type { NavData } from '../lib/nav';
 import { type ColorScheme, siteColorsCss } from '../lib/site-colors';
+import { clientStringKeys, ui } from '../lib/ui-strings';
 import '../styles/global.css';
 
 interface Props {
@@ -57,6 +58,11 @@ const {
   searchable = true,
 } = Astro.props;
 const colorsCss = siteColorsCss(colorScheme);
+const t = ui(locale);
+// `<` is escaped so the JSON can't close its script element.
+const clientStrings = JSON.stringify(
+  Object.fromEntries(clientStringKeys.map((key) => [key, t[key]]))
+).replace(/</g, '\\u003c');
 const ogSrc = sanitizeImageSrc(ogImage);
 const ogUrl = ogSrc && (/^https?:/.test(ogSrc) ? ogSrc : `${siteUrl}${ogSrc}`);
 // og:url and og:type describe a page, so they need an absolute canonical URL.
@@ -110,7 +116,7 @@ if (fallback) hreflangs.push(['x-default', `${siteUrl}${fallback}`]);
     </script>
   </head>
   <body class="font-body">
-    <a href={`#${layoutIds.content}`} class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">Skip to content</a>
+    <a href={`#${layoutIds.content}`} class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-neutral-surface focus:p-2">{t.skipToContent}</a>
     <div class="flex min-h-screen flex-col bg-background-color">
       <div class="flex flex-1 flex-col items-center">
         <div class="relative flex w-full flex-col pb-2">
@@ -130,8 +136,9 @@ if (fallback) hreflangs.push(['x-default', `${siteUrl}${fallback}`]);
         </div>
       </div>
     </div>
-    <SearchDialog />
+    <SearchDialog locale={locale} />
     <ThemeSelector selected={theme} />
+    <script is:inline type="application/json" data-ui-strings set:html={clientStrings} />
     <script>
       import '../scripts/behaviors';
       import '../scripts/mermaid';

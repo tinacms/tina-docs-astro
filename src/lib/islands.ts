@@ -81,6 +81,7 @@ export const islands: IslandRegistry = {
       doc: (data as { data?: { docs?: unknown; docsZh?: unknown } }).data,
       schemas: (data as { schemas: ApiSchema[] }).schemas,
       preview: true,
+      locale: asLocale(params.get('locale')),
       markdownUrl: markdownUrlOf(
         asLocale(params.get('locale')),
         params.get('path') ?? 'index.mdx'

@@ -16,7 +16,7 @@ import { renderToString } from 'react-dom/server';
 import { lazyField } from '../tina/admin-fields/lazy-field';
 import { parseSwaggerJson } from '../tina/admin-fields/swagger-parser';
 import { docToMarkdown } from '../src/lib/markdown';
-import { fileTreeRows } from '../src/lib/file-tree';
+import { type FileNode, fileTree } from '../src/lib/file-tree';
 import { assertNavTargets } from '../src/lib/nav';
 import { createNavigationCollection } from '../tina/collections/navigation-bar';
 import {
@@ -26,6 +26,7 @@ import {
   markdownAcceptPattern,
   negotiationRoutes,
 } from '../src/lib/negotiation';
+import { addNotFoundRoutes, notFoundRoutes } from '../src/lib/not-found';
 import { isLocalPath } from '../src/lib/redirects';
 import { assertDocPaths } from '../src/lib/routes';
 import { prepareBody } from '../src/lib/rich-text';
@@ -175,19 +176,23 @@ test.describe('build guards', () => {
   });
 
   test('a file tree terminates for id-less folders and parent cycles', () => {
+    const flat = (nodes: FileNode[]): string[] =>
+      nodes.flatMap((n) => [`${n.level}:${n.name}`, ...flat(n.children)]);
     expect(
-      fileTreeRows([
+      fileTree([
         { name: 'src', type: 'folder' },
         { name: 'a.ts', type: 'file', parentId: 'x' },
       ])
-    ).toEqual([{ name: 'src', isFolder: true, level: 0 }]);
+    ).toEqual([{ name: 'src', isFolder: true, level: 0, children: [] }]);
     expect(
-      fileTreeRows([
-        { id: 'a', name: 'a', type: 'folder' },
-        { id: 'b', name: 'b', type: 'folder', parentId: 'a' },
-        { id: 'a', name: 'again', type: 'folder', parentId: 'b' },
-        { name: 'f', type: 'file', parentId: 'a' },
-      ]).map((row) => `${row.level}:${row.name}`)
+      flat(
+        fileTree([
+          { id: 'a', name: 'a', type: 'folder' },
+          { id: 'b', name: 'b', type: 'folder', parentId: 'a' },
+          { id: 'a', name: 'again', type: 'folder', parentId: 'b' },
+          { name: 'f', type: 'file', parentId: 'a' },
+        ])
+      )
     ).toEqual(['0:a', '1:b', '2:again', '3:f']);
   });
 });
@@ -387,6 +392,52 @@ test.describe('Accept: text/markdown routes', () => {
       fr: { prefix: '/docs/fr' },
     });
     expect(simulate(extra, '/docs/fr', md).dest).toBe('/docs/fr/index.md');
+  });
+});
+
+test.describe('locale 404 routes', () => {
+  const adapter = [
+    { src: '^/_astro/.*$', continue: true },
+    { handle: 'filesystem' },
+    { src: '^/tina-island/([^/]+?)/?$', dest: '_render' },
+    { src: '^/.*$', dest: '/404.html', status: 404 },
+  ];
+  const text = JSON.stringify({ version: 3, routes: adapter });
+  const notFound = (config: string, path: string) => {
+    const routes = JSON.parse(config).routes as VercelRoute[];
+    const after = routes.slice(
+      routes.findIndex((r) => r.handle === 'filesystem') + 1
+    );
+    return after.find((r) => r.src && new RegExp(r.src).test(path))?.dest;
+  };
+
+  test('a missing URL gets its locale 404, other paths the default', () => {
+    const config = addNotFoundRoutes(text);
+    expect(notFound(config, '/docs/zh/nope')).toBe('/docs/zh/404/index.html');
+    expect(notFound(config, '/docs/zh')).toBe('/docs/zh/404/index.html');
+    expect(notFound(config, '/docs/nope')).toBe('/404.html');
+    expect(notFound(config, '/docs/zh-guide')).toBe('/404.html');
+    expect(notFound(config, '/tina-island/doc')).toBe('_render');
+  });
+
+  test('inserts before the catch-all only, is idempotent, rejects other shapes', () => {
+    const once = addNotFoundRoutes(text);
+    const routes = JSON.parse(once).routes as VercelRoute[];
+    expect(routes.slice(0, 3)).toEqual(adapter.slice(0, 3));
+    expect(routes.slice(3, -1)).toEqual(notFoundRoutes());
+    expect(routes.at(-1)).toEqual(adapter.at(-1));
+    expect(addNotFoundRoutes(once)).toBe(once);
+    expect(() => addNotFoundRoutes('{"routes":[]}')).toThrow('catch-all');
+  });
+
+  test('every non-default locale gets a route', () => {
+    expect(
+      notFoundRoutes({
+        en: { prefix: '/docs' },
+        zh: { prefix: '/docs/zh' },
+        fr: { prefix: '/docs/fr' },
+      }).map((r) => r.dest)
+    ).toEqual(['/docs/zh/404/index.html', '/docs/fr/404/index.html']);
   });
 });
 
