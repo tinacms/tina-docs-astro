@@ -27,6 +27,7 @@ import {
   negotiationRoutes,
 } from '../src/lib/negotiation';
 import { isLocalPath } from '../src/lib/redirects';
+import { assertDocPaths } from '../src/lib/routes';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
 import {
@@ -82,6 +83,22 @@ test.describe('build guards', () => {
       'missing page: /docs/gone'
     );
     expect(() => assertNavTargets(tree, new Set(['/docs/gone']))).not.toThrow();
+  });
+
+  test('a doc file name no page URL can be made from fails the build', () => {
+    const dir = 'content/docs';
+    expect(() =>
+      assertDocPaths(dir, ['index.mdx', 'guides/a_b-1.mdx', 'zh/文档.mdx'])
+    ).not.toThrow();
+    for (const bad of [
+      'guides/release notes v2.0.mdx',
+      'guides/a.b.mdx',
+      'guides/page.md',
+    ]) {
+      expect(() => assertDocPaths(dir, ['index.mdx', bad])).toThrow(
+        `Rename: ${dir}/${bad}`
+      );
+    }
   });
 
   test('every page picker in a navigation collection names only its own docs collection', () => {
