@@ -409,16 +409,52 @@ test('every docs page is available as Markdown', async ({ request }) => {
   );
   expect(urls).toHaveLength(20);
   for (const url of urls) {
-    const path =
-      url === '/docs'
-        ? '/docs/index.md'
-        : url === '/docs/zh'
-          ? '/docs/zh/index.md'
-          : `${url}.md`;
+    const path = `${url}.md`;
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()['content-type'], path).toContain('text/markdown');
   }
+});
+
+test('a locale index is at /docs.md and /docs/index.md, and pages link the first', async ({
+  page,
+  request,
+}) => {
+  for (const prefix of ['/docs', '/docs/zh']) {
+    const short = await request.get(`${prefix}.md`);
+    const long = await request.get(`${prefix}/index.md`);
+    expect(short.status(), prefix).toBe(200);
+    expect(long.status(), prefix).toBe(200);
+    expect(await short.text()).toBe(await long.text());
+    await page.goto(prefix);
+    await expect(
+      page.locator('link[rel="alternate"][type="text/markdown"]')
+    ).toHaveAttribute('href', `${prefix}.md`);
+  }
+});
+
+test('Markdown output keeps blockquotes, nested fences and the file tree', async ({
+  request,
+}) => {
+  const markdown = await (await request.get('/docs/guides/embeds.md')).text();
+  expect(markdown).toContain(
+    '> A blockquote with **bold** text and a [link](/docs).'
+  );
+  expect(markdown).toContain(
+    '````md\nA fence inside a fence:\n\n```js\nconst nested = true;\n```\n````'
+  );
+  expect(markdown).toContain(
+    '```\nsrc/\n  pages/\n    index.astro\n```\n\n_A small tree_'
+  );
+});
+
+test('an endpoint page in Markdown lists its fields', async ({ request }) => {
+  const markdown = await (
+    await request.get('/docs/api-documentation/items/post-items.md')
+  ).text();
+  expect(markdown).toContain('  - `name` (string, required)');
+  expect(markdown).toContain('    - `email` (string (email))');
+  expect(markdown).toContain('"name": "Widget"');
 });
 
 test('headings get unique ids, including non-Latin ones', async ({ page }) => {
