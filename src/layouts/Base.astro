@@ -9,6 +9,7 @@ import { encodeAlternates, headerWrapper, navWrapper } from '../lib/islands';
 import { layoutIds } from '../lib/layout-ids';
 import { type Locale, defaultLocale, localeKeys } from '../lib/locales';
 import type { ApiSchema } from '../lib/api-schema';
+import type { SiteMeta } from '../lib/data';
 import type { NavData } from '../lib/nav';
 import { type ColorScheme, siteColorsCss } from '../lib/site-colors';
 import { clientStringKeys, ui } from '../lib/ui-strings';
@@ -34,6 +35,8 @@ interface Props {
   socialTitle?: string;
   /** Twitter handle including the leading `@`. */
   twitterSite?: string;
+  /** Settings publisher, application name and keywords. */
+  siteMeta?: SiteMeta;
   /** Whether Pagefind indexes this page. False for pages that aren't docs, like the 404. */
   searchable?: boolean;
 }
@@ -55,6 +58,7 @@ const {
   siteUrl = '',
   socialTitle = title,
   twitterSite,
+  siteMeta = {},
   searchable = true,
 } = Astro.props;
 const colorsCss = siteColorsCss(colorScheme);
@@ -85,6 +89,9 @@ if (fallback) hreflangs.push(['x-default', `${siteUrl}${fallback}`]);
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {siteMeta.applicationName && <meta name="application-name" content={siteMeta.applicationName} />}
+    {siteMeta.publisher && <meta name="publisher" content={siteMeta.publisher} />}
+    {siteMeta.keywords && <meta name="keywords" content={siteMeta.keywords} />}
     <meta property="og:title" content={socialTitle} />
     {description && <meta property="og:description" content={description} />}
     {pageUrl && <meta property="og:url" content={pageUrl} />}

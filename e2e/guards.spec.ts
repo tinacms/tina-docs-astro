@@ -30,7 +30,11 @@ import {
   negotiationRoutes,
 } from '../src/lib/negotiation';
 import { addNotFoundRoutes, notFoundRoutes } from '../src/lib/not-found';
-import { isLocalPath } from '../src/lib/redirects';
+import {
+  isLocalPath,
+  redirectPathError,
+  redirectSourceError,
+} from '../src/lib/redirect-rules';
 import { assertDocPaths } from '../src/lib/routes';
 import { prepareBody } from '../src/lib/rich-text';
 import { siteColorsCss } from '../src/lib/site-colors';
@@ -164,6 +168,21 @@ test.describe('build guards', () => {
     ]) {
       expect(isLocalPath(bad)).toBe(false);
     }
+  });
+
+  test('the settings form rejects the redirects the build rejects', () => {
+    expect(redirectPathError('/docs/a')).toBeUndefined();
+    for (const bad of [undefined, '', 'docs', '//host', '/a/../b', '/a b']) {
+      expect(redirectPathError(bad)).toBeTruthy();
+    }
+    const form = {
+      redirects: [{ source: '/old' }, { source: '/old' }, { source: '/new' }],
+    };
+    expect(redirectSourceError('/old', form)).toBe(
+      'Another redirect has this source'
+    );
+    expect(redirectSourceError('/new', form)).toBeUndefined();
+    expect(redirectSourceError('//host', form)).toBeTruthy();
   });
 
   test('every heading level becomes a Heading embed, with h2 and h3 in the contents', () => {

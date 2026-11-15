@@ -28,6 +28,23 @@ export const getNav = (locale: Locale) => {
 export const getSettings = () =>
   client.queries.settings({ relativePath: 'config.json' });
 
+/** Site-wide meta tags from Settings, written into every page's `<head>`. */
+export type SiteMeta = {
+  publisher?: string;
+  applicationName?: string;
+  keywords?: string;
+};
+
+export const siteMetaOf = (settings: {
+  publisher?: string | null;
+  applicationName?: string | null;
+  keywords?: string | null;
+}): SiteMeta => ({
+  publisher: settings.publisher?.trim() || undefined,
+  applicationName: settings.applicationName?.trim() || undefined,
+  keywords: settings.keywords?.trim() || undefined,
+});
+
 type Page = {
   edges?:
     | ({ node?: { _sys: { relativePath: string } } | null } | null)[]

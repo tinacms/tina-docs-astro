@@ -905,6 +905,10 @@ test('docs pages emit the Open Graph and Twitter tag set', async ({ page }) => {
   expect(await one('meta[name="twitter:card"]')).toBe('summary_large_image');
   expect(await one('meta[name="twitter:site"]')).toBe('@fixturedocs');
   expect(await metaValues(page, 'meta[name="twitter:image"]')).toHaveLength(0);
+  // Settings publisher, application name and keywords
+  expect(await one('meta[name="application-name"]')).toBe('Fixture Docs');
+  expect(await one('meta[name="publisher"]')).toBe('Fixture');
+  expect(await one('meta[name="keywords"]')).toBe('fixture, docs');
   const canonical = await page
     .locator('link[rel="canonical"]')
     .getAttribute('href');

@@ -2854,7 +2854,9 @@ test.describe('colour scheme', () => {
             .getByRole('button', { name: /^Colour Scheme/ })
             .boundingBox()
         )?.y ?? -1;
-      const title = await y('Title');
+      // The Title label also holds its help text, so measure the input
+      const title =
+        (await page.locator('input[name="title"]').boundingBox())?.y ?? -1;
       expect(theme).toBeLessThan(group);
       expect(group).toBeLessThan(title);
 
