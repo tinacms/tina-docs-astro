@@ -42,6 +42,8 @@ const en = {
   notFoundTitle: 'Page not found',
   notFoundBack: 'Back to the docs',
   notFoundImageAlt: '404 Llama',
+  errorTitle: 'Something went wrong',
+  errorBody: 'The server hit an error. Try again in a moment.',
 };
 
 export type UiStrings = { [K in keyof typeof en]: string };
@@ -81,6 +83,8 @@ export const uiStrings: Record<Locale, UiStrings> = {
     notFoundTitle: '页面未找到',
     notFoundBack: '返回文档',
     notFoundImageAlt: '404 羊驼',
+    errorTitle: '出错了',
+    errorBody: '服务器出错了，请稍后再试。',
   },
 };
 

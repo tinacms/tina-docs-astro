@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import {
+  getApiSchemas,
+  getNav,
+  getSettings,
+  navOf,
+  siteMetaOf,
+} from '../lib/data';
+import { defaultLocale, locales } from '../lib/locales';
+import { apiPages } from '../lib/site';
+import { ui } from '../lib/ui-strings';
+
+/**
+ * The page the host shows when a request fails with a server error. Only the
+ * on-demand routes (`src/pages/tina-island/[name].ts`) can fail at run time;
+ * every other page is built ahead. It is prerendered, so its navigation and
+ * settings come from build time and it still works when the data layer is the
+ * thing that broke. Always the default locale: the error handler can't tell
+ * which locale the failed request was for.
+ */
+const locale = defaultLocale;
+const t = ui(locale);
+const [{ data }, settings, schemas] = await Promise.all([
+  getNav(locale),
+  getSettings(),
+  getApiSchemas(),
+]);
+// Fails the build for an API group that no longer resolves, like every page that shows the navigation.
+await apiPages();
+---
+<Base title={t.errorTitle} locale={locale} current="" nav={navOf(data)} schemas={schemas} siteTitle={settings.data.settings.title ?? ''} theme={settings.data.settings.selectedTheme ?? 'default'} colorScheme={settings.data.settings.colorScheme} searchable={false} siteMeta={siteMetaOf(settings.data.settings)}>
+  <div class="mx-8 py-16">
+    <h1 class="font-heading text-4xl text-brand-primary">{t.errorTitle}</h1>
+    <p class="mt-2 text-neutral-text">{t.errorBody}</p>
+    <p class="mt-2 text-neutral-text"><a href={locales[locale].prefix} class="underline">{t.notFoundBack}</a></p>
+  </div>
+</Base>
