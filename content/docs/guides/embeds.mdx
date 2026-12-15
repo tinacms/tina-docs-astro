@@ -1,8 +1,9 @@
 ---
-title: Embeds
+title: Embeds (editing test)
+last_edited: '2026-12-15T04:53:37.718Z'
 ---
 
-Every embed on one page.
+Every embed on one page. Editing test.
 
 ## Accordion
 
@@ -17,7 +18,10 @@ Every embed on one page.
 <accordionBlock
   fullWidth={true}
   accordionItems={[
-    { heading: "First item", docText: "Body of the first item.\n" },
+    {
+      heading: "First item (editing test)",
+      docText: "Body of the first item.\n"
+    },
     { heading: "Second item", docText: "Body of the second item.\n" }
   ]}
 />
@@ -43,7 +47,12 @@ Every embed on one page.
 <cardGrid
   cards={[
     { title: "One", description: "First card", link: "/docs", linkText: "Open" },
-    { title: "Two", description: "Second card", link: "/docs/guides/search", linkText: "Open" }
+    {
+      title: "Two",
+      description: "Second card",
+      link: "/docs/guides/search",
+      linkText: "Open"
+    }
   ]}
 />
 
@@ -51,7 +60,11 @@ Every embed on one page.
 
 <codeTabs
   tabs={[
-    { name: "TypeScript", language: "typescript", content: "const greeting: string = 'hello';" },
+    {
+      name: "TypeScript",
+      language: "typescript",
+      content: "const greeting: string = 'hello';"
+    },
     { name: "Python", language: "python", content: "greeting = 'hello'" }
   ]}
   initialSelectedIndex={0}
@@ -70,20 +83,29 @@ Every embed on one page.
 
 ## Image
 
-<imageEmbed
-  image={{ src: "/img/rico-replacement.jpg", alt: "A llama" }}
-  caption="A llama"
-/>
+<imageEmbed image={{ src: "/img/rico-replacement.jpg", alt: "A llama" }} caption="A llama" />
 
 ## Recipe
 
 <recipe
   title="Counter"
   description="Step through the code"
-  code={"const count = 0;\nconst next = count + 1;\nconsole.log(next);"}
+  code="const count = 0;
+  const next = count + 1;
+  console.log(next);"
   instruction={[
-    { header: "Declare", itemDescription: "Start at zero", codeLineStart: 1, codeLineEnd: 1 },
-    { header: "Increment", itemDescription: "Add one", codeLineStart: 2, codeLineEnd: 3 }
+    {
+      header: "Declare",
+      itemDescription: "Start at zero",
+      codeLineStart: 1,
+      codeLineEnd: 1
+    },
+    {
+      header: "Increment",
+      itemDescription: "Add one",
+      codeLineStart: 2,
+      codeLineEnd: 3
+    }
   ]}
 />
 
@@ -91,8 +113,18 @@ Every embed on one page.
 
 <scrollShowcase
   showcaseItems={[
-    { title: "First", image: "/img/rico-replacement.jpg", content: "First panel text.\n", useAsSubsection: false },
-    { title: "Second", image: "/img/rico-replacement.jpg", content: "Second panel text.\n", useAsSubsection: false }
+    {
+      title: "First",
+      image: "/img/rico-replacement.jpg",
+      content: "First panel text.\n",
+      useAsSubsection: false
+    },
+    {
+      title: "Second",
+      image: "/img/rico-replacement.jpg",
+      content: "Second panel text.\n",
+      useAsSubsection: false
+    }
   ]}
 />
 
@@ -100,15 +132,20 @@ Every embed on one page.
 
 <typeDefinition
   property={[
-    { name: "title", type: "string", required: true, description: "The page title.\n" },
-    { name: "alias", type: "string", description: "Short link under `/docs/r/`.\n" }
+    {
+      name: "title",
+      type: "string",
+      required: true,
+      description: "The page title.\n"
+    },
+    {
+      name: "alias",
+      type: "string",
+      description: "Short link under `/docs/r/`.\n"
+    }
   ]}
 />
 
 ## YouTube
 
-<youtube
-  embedSrc="https://www.youtube.com/embed/CsCQS7HIBv0"
-  caption="TinaCMS basics"
-  minutes="2"
-/>
+<youtube embedSrc="https://www.youtube.com/embed/CsCQS7HIBv0" caption="TinaCMS basics" minutes="2" />
