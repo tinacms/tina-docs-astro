@@ -2064,12 +2064,12 @@ test.describe('custom admin fields', () => {
     ]);
   };
 
-  const uploadsDir = path.join(import.meta.dirname, '../public/uploads');
+  const publicDir = path.join(import.meta.dirname, '../public');
 
   /**
    * Uploads `body` through Tina's media manager and picks it for the image
    * field currently on screen (`which` picks among several image fields).
-   * Returns the stored `src`. The caller deletes the file from public/uploads.
+   * Returns the stored `src`. The caller deletes the file from public.
    */
   const pickUpload = async (
     page: Page,
@@ -2086,24 +2086,24 @@ test.describe('custom admin fields', () => {
     // Astro's dev server notices a new public file a moment after Tina writes
     // it; picking before then would decode a 404.
     await expect
-      .poll(async () => (await page.request.get(`/uploads/${name}`)).status())
+      .poll(async () => (await page.request.get(`/${name}`)).status())
       .toBe(200);
     await page.getByRole('button', { name: 'Refresh' }).click();
     const card = page.getByText(name, { exact: true }).first();
     await card.click();
     await page.getByRole('button', { name: 'Insert' }).click();
-    return `/uploads/${name}`;
+    return `/${name}`;
   };
 
   // The media manager's thumbnail can request a new upload before Astro serves it.
-  const uploadNoise = /\/uploads\/admin-fields-/;
+  const uploadNoise = /\/admin-fields-\d/;
 
   const unique = (ext: string) =>
     `admin-fields-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
 
   const removeUploads = (...names: string[]) => {
     for (const name of names)
-      fs.rmSync(path.join(uploadsDir, name), { force: true });
+      fs.rmSync(path.join(publicDir, name), { force: true });
   };
 
   test('a raster image records its size and keeps the alt text', async ({
@@ -2124,7 +2124,7 @@ test.describe('custom admin fields', () => {
         const file = await save(page, adminFieldsDoc);
         expect(file).toMatch(
           new RegExp(
-            `src: "/uploads/${name}",\\s*width: 3,\\s*height: 2,\\s*alt: "Fixture image"`
+            `src: "/${name}",\\s*width: 3,\\s*height: 2,\\s*alt: "Fixture image"`
           )
         );
 
@@ -2133,7 +2133,7 @@ test.describe('custom admin fields', () => {
         const edited = await save(page, adminFieldsDoc);
         expect(edited).toMatch(
           new RegExp(
-            `src: "/uploads/${name}",\\s*width: 3,\\s*height: 2,\\s*alt: "New alt"`
+            `src: "/${name}",\\s*width: 3,\\s*height: 2,\\s*alt: "New alt"`
           )
         );
       });
@@ -2197,7 +2197,7 @@ test.describe('custom admin fields', () => {
           await expect(page.getByText('Dimensions:')).toHaveCount(0);
           const file = await save(page, adminFieldsDoc);
           expect(file).toMatch(
-            new RegExp(`src: "/uploads/${name}",\\s*alt: "Fixture image"`)
+            new RegExp(`src: "/${name}",\\s*alt: "Fixture image"`)
           );
           expect(file).not.toMatch(/width: 0|height: 0/);
         }
@@ -2242,7 +2242,7 @@ test.describe('custom admin fields', () => {
         let file = await save(page, adminFieldsDoc);
         const image = (name: string, w: number, h: number, alt: string) =>
           new RegExp(
-            `src: "/uploads/${name}",\\s*width: ${w},\\s*height: ${h},\\s*alt: "${alt}"`
+            `src: "/${name}",\\s*width: ${w},\\s*height: ${h},\\s*alt: "${alt}"`
           );
         expect(file).toMatch(image(a, 3, 2, 'Accordion image'));
         expect(file).toMatch(image(b, 5, 4, 'Item one'));
@@ -2254,14 +2254,10 @@ test.describe('custom admin fields', () => {
             await request.get('/docs/guides/admin-fields')
           ).text();
           expect(html).toMatch(
-            new RegExp(
-              `<img[^>]*src="/uploads/${b}"[^>]*width="5"[^>]*height="4"`
-            )
+            new RegExp(`<img[^>]*src="/${b}"[^>]*width="5"[^>]*height="4"`)
           );
           expect(html).toMatch(
-            new RegExp(
-              `<img[^>]*src="/uploads/${c}"[^>]*width="7"[^>]*height="6"`
-            )
+            new RegExp(`<img[^>]*src="/${c}"[^>]*width="7"[^>]*height="6"`)
           );
         }).toPass({ timeout: 30000 });
 
