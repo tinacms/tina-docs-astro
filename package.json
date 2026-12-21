@@ -57,5 +57,8 @@
   "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": "^22.23.4 || ^24.0.0"
+  },
+  "resolutions": {
+    "graphql": "^15.10.1"
   }
 }
