@@ -942,6 +942,20 @@ test('the 404 page emits no page-level social tags and a summary card', async ({
   }
 });
 
+// The host serves this build output for server errors; only the file itself
+// can be checked here, since no route fails on demand in the fixture.
+test('the server error page is built, with navigation, and kept out of search and the sitemap', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/500.html');
+  await expect(page.locator('h1')).toHaveText('Something went wrong');
+  await expect(page.locator('main[data-pagefind-body]')).toHaveCount(0);
+  await expect(page.locator('header')).toBeVisible();
+  const sitemap = await request.get('/sitemap-0.xml');
+  expect(await sitemap.text()).not.toContain('/500');
+});
+
 test('without GitHub variables a docs page has no last-updated line', async ({
   page,
 }) => {

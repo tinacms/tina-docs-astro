@@ -91,9 +91,9 @@ export default defineConfig({
     tina(),
     // Pages build to `<path>/index.html`, which the sitemap lists as `<path>/`;
     // canonical, hreflang and nav links use `<path>`, so list that form.
-    // Locale 404 pages (`/docs/zh/404`) are not content.
+    // Locale 404 pages (`/docs/zh/404`) and the 500 page are not content.
     sitemap({
-      filter: (page) => !/\/404\/?$/.test(new URL(page).pathname),
+      filter: (page) => !/\/(404|500)\/?$/.test(new URL(page).pathname),
       serialize: (item) => ({ ...item, url: item.url.replace(/(.)\/$/, '$1') }),
     }),
     redirectRules(),
