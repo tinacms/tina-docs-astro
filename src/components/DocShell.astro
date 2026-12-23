@@ -62,13 +62,13 @@ const t = ui(base.locale);
           {previous ? (
             <a href={previous.url} rel="prev" class="group block py-4 text-left">
               <span class="mb-1 block text-sm text-neutral-text-secondary"><span aria-hidden="true">←</span> {t.previous}</span>
-              <span class="block text-lg font-semibold leading-snug text-neutral-text transition-colors duration-150 ease-out group-hover:text-brand-primary group-hover:underline group-hover:underline-offset-4">{previous.title}</span>
+              <span class="block text-lg font-semibold leading-snug text-neutral-text transition-colors duration-150 ease-out group-hover:text-brand-primary-text group-hover:underline group-hover:underline-offset-4">{previous.title}</span>
             </a>
           ) : <span />}
           {next ? (
             <a href={next.url} rel="next" class="group block py-4 text-right">
               <span class="mb-1 block text-sm text-neutral-text-secondary">{t.next} <span aria-hidden="true">→</span></span>
-              <span class="block text-lg font-semibold leading-snug text-neutral-text transition-colors duration-150 ease-out group-hover:text-brand-primary group-hover:underline group-hover:underline-offset-4">{next.title}</span>
+              <span class="block text-lg font-semibold leading-snug text-neutral-text transition-colors duration-150 ease-out group-hover:text-brand-primary-text group-hover:underline group-hover:underline-offset-4">{next.title}</span>
             </a>
           ) : <span />}
         </nav>

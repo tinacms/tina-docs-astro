@@ -2724,9 +2724,33 @@ test.describe('colour scheme', () => {
       expect(
         (await colorOf(page, ':root', '--brand-secondary-gradient-end')).trim()
       ).toBe('#445566');
-      expect(
-        (await colorOf(page, ':root', '--brand-secondary')).trim()
-      ).toBe('#445566');
+      expect((await colorOf(page, ':root', '--brand-secondary')).trim()).toBe(
+        '#445566'
+      );
+    });
+  });
+
+  test('Back and Next titles show the neutral text colour, and the primary text colour on hover', async ({
+    page,
+  }) => {
+    await restoring(settingsFile, async () => {
+      // In Indigo, --brand-primary-text differs from --brand-primary
+      await apply(page, undefined, { selectedTheme: 'indigo' });
+      for (const dark of [false, true]) {
+        await view(page, endpoint, dark); // Has both links
+        const root = async (name: string) =>
+          rgb((await colorOf(page, ':root', name)).trim());
+        for (const rel of ['prev', 'next']) {
+          const link = page.locator(`a[rel="${rel}"]`);
+          const title = link.locator('> span').last();
+          await expect(title).toHaveCSS('color', await root('--neutral-text'));
+          await link.hover();
+          await expect(title).toHaveCSS(
+            'color',
+            await root('--brand-primary-text')
+          );
+        }
+      }
     });
   });
 
