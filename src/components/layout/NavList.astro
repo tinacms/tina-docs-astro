@@ -21,14 +21,14 @@ const indent = ['', 'pl-3', 'pl-6', 'pl-9'][Math.min(level, 3)];
 ---
 {nodes.map((node) => node.kind === 'group' ? (
   <details open={level === 0 || holdsCurrent(node)} class:list={['nav-group', level === 0 && 'pb-0.5']}>
-    <summary class:list={['group flex w-full cursor-pointer items-center leading-tight transition duration-150 ease-out', level === 0 ? 'mt-1 mb-1 px-3 pt-4 pb-0.5 text-xl font-light text-neutral-text' : `mb-1 py-0.5 pr-[0.675rem] pt-1 ${size} ${indent} font-light text-neutral-text-secondary hover:text-neutral-text`]}>
+    <summary class:list={['group flex w-full cursor-pointer items-center leading-tight transition duration-150 ease-out', level === 0 ? 'mt-1 mb-1 px-3 pt-4 pb-0.5 text-xl font-bold text-neutral-text' : `mb-1 py-0.5 pr-[0.675rem] pt-1 ${size} ${indent} font-light text-neutral-text-secondary hover:text-neutral-text`]}>
       <span class="min-w-0 flex-1" style="overflow-wrap:anywhere">{node.title}</span>
       <Icon name="chevron-right" class:list={['nav-chevron ml-2 h-auto w-5 flex-shrink-0 transition-transform duration-300 ease-out group-hover:rotate-90', level === 0 ? 'font-bold text-neutral-text' : 'text-neutral-text-secondary group-hover:text-neutral-text']} />
     </summary>
     <NavList nodes={node.children} current={current} level={level + 1} />
   </details>
 ) : (
-  <a href={node.url} aria-current={node.url === current ? 'page' : undefined} class:list={['nav-link group flex w-full items-center leading-tight transition duration-150 ease-out', level === 0 ? 'mt-1 mb-1 px-3 pt-4 pb-0.5 text-xl font-light text-neutral-text' : `mb-1 py-0.5 pr-[0.675rem] ${size} ${indent} pt-1 ${node.url === current ? 'font-semibold text-brand-primary' : 'font-light text-neutral-text-secondary hover:text-neutral-text'}`]}>
+  <a href={node.url} aria-current={node.url === current ? 'page' : undefined} class:list={['nav-link group flex w-full items-center leading-tight transition duration-150 ease-out', level === 0 ? 'mt-1 mb-1 px-3 pt-4 pb-0.5 text-xl font-bold text-neutral-text' : `mb-1 py-0.5 pr-[0.675rem] ${size} ${indent} pt-1 ${node.url === current ? 'font-semibold text-brand-primary' : 'font-light text-neutral-text-secondary hover:text-neutral-text'}`]}>
     {node.method && <span class="mr-2"><ApiMethodBadge method={node.method} /></span>}
     <span class="min-w-0 flex-1" style="overflow-wrap:anywhere">{node.title}</span>
   </a>
