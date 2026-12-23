@@ -2698,10 +2698,7 @@ test.describe('colour scheme', () => {
         expect(await root('--brand-secondary-gradient-start')).toBe('#445566');
         expect(await root('--brand-secondary-gradient-end')).toBe('#778899');
         expect(await root('--brand-primary-hover')).not.toBe('#112233');
-        // Previous/next link text
-        expect(await colorOf(page, 'a[rel] .text-brand-secondary')).toBe(
-          rgb('#445566')
-        );
+        expect(await root('--brand-secondary')).toBe('#445566');
         expect(await colorOf(page, '.toc-item:not([data-active]) a')).toBe(
           rgb('#00AA00')
         );

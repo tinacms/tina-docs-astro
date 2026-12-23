@@ -19,7 +19,7 @@ const en = {
   searchUnavailable: 'Search is available after a production build.',
   breadcrumb: 'Breadcrumb',
   pagination: 'Pagination',
-  previous: 'Previous',
+  previous: 'Back',
   next: 'Next',
   onThisPage: 'On this page',
   overview: 'Overview',
