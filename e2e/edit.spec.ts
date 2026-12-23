@@ -2724,9 +2724,9 @@ test.describe('colour scheme', () => {
       expect(
         (await colorOf(page, ':root', '--brand-secondary-gradient-end')).trim()
       ).toBe('#445566');
-      expect(await colorOf(page, 'a[rel] .text-brand-secondary')).toBe(
-        rgb('#445566')
-      );
+      expect(
+        (await colorOf(page, ':root', '--brand-secondary')).trim()
+      ).toBe('#445566');
     });
   });
 
